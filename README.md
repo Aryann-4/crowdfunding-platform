@@ -45,6 +45,11 @@ crowdfunding-platform/
 │   │   ├── emoji/
 │   │   └── fonts/
 │   └── screenshots/
+├── deliverables/                     # Report, presentation and viva notes
+│   ├── FundChain_Project_Report.docx
+│   ├── FundChain_Project_Presentation.pptx
+│   ├── FundChain_Viva_and_Speaker_Notes.md
+│   └── report_assets/                # Editorial diagrams embedded in the report
 ├── .github/workflows/test.yml        # CI: fmt, build sizes, full test suite
 ├── foundry.toml
 ├── remappings.txt
@@ -53,6 +58,15 @@ crowdfunding-platform/
 ├── LICENSE
 └── README.md
 ```
+
+## Deliverables
+
+| Deliverable | File | Notes |
+| --- | --- | --- |
+| Project report (SPPU / Department of Technology format) | [`deliverables/FundChain_Project_Report.docx`](deliverables/FundChain_Project_Report.docx) | Cover, abstract, acknowledgment, contents, list of figures/tables, chapters 1–8, references and appendices A–B. Times New Roman throughout, A4, 1-inch margins, 1.5 line spacing, justified body, 13 captioned figures and 31 tables. Before printing, replace `[Roll No]` and `[Guide Name]`, then press `Ctrl+A` followed by `F9` in Microsoft Word so the contents and lists resolve their page numbers. |
+| Presentation | [`deliverables/FundChain_Project_Presentation.pptx`](deliverables/FundChain_Project_Presentation.pptx) | Exactly 6 slides: title, problem statement, solution, technology used, system working, conclusion & future scope. Every slide carries speaker notes. |
+| Viva and speaker notes | [`deliverables/FundChain_Viva_and_Speaker_Notes.md`](deliverables/FundChain_Viva_and_Speaker_Notes.md) | Timed six-slide script, live-demo runbook, contract/test/frontend deep dive, team roles, 58 viva questions with model answers, day-of checklist and a last-minute fact sheet. |
+| Report diagrams | [`deliverables/report_assets/`](deliverables/report_assets/) | Eight diagrams (use case, ER, DFD level 0/1, activity, state, architecture, class) used in the report. |
 
 ## Setup
 
