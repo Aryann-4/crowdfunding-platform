@@ -12,6 +12,15 @@
 > viva. Section 9 divides the work when several members present. Section 10 lists
 > expected viva questions with model answers. Section 11 is the day-of checklist and
 > Section 12 is a one-page fact sheet to revise in the last ten minutes.
+>
+> **Currency note (wallet update):** the dApp in `docs/` now opens in the original
+> simulation mode but can also connect a browser wallet and send real ETH / ERC-20
+> transactions to the deployed contract (verified on local Anvil; not yet on Sepolia or
+> mainnet). This document has been updated to match. The existing 6-slide deck still
+> says "simulated funds" on Slides 3–5 and lists "Wallet & testnet launch" as future
+> scope on Slide 6; the spoken scripts in Section 3 below phrase those lines so they
+> stay accurate when presenting that deck unchanged. The Solidity contract was not
+> modified, so all 65 contract tests and the gas/size numbers still apply.
 
 ---
 
@@ -26,7 +35,7 @@
 | Smart contract | `src/CrowdfundingPlatform.sol` | Solidity `^0.8.24`, 422 lines including comments. |
 | Test suite | `test/CrowdfundingPlatform.t.sol` | 65 tests; `test/mocks/MockERC20.sol` is a test-only token. |
 | Deployment script and commands | `script/Deploy.s.sol`, `Makefile`, `.env.example` | Environment-driven; documented in Section 7 and report Appendix A. |
-| Browser demo | `docs/` | Static HTML/CSS/JS, published on GitHub Pages. |
+| Browser demo | `docs/` | Static HTML/CSS/JS published on GitHub Pages. Opens in **simulation mode** (simulated ETH/USDC balances, `localStorage`); **Connect wallet** switches to **on-chain mode** where an EIP-1193 wallet signs real ETH and ERC-20 transactions against `CrowdfundingPlatform`. Files: `index.html`, `styles.css`, `config.js`, `chain.js`, `wallet.js`, `app.js`. |
 | CI workflow | `.github/workflows/test.yml` | `forge fmt --check`, `forge build --sizes`, `FOUNDRY_PROFILE=ci forge test -vvv`. |
 
 **Before printing or submitting:**
@@ -70,9 +79,12 @@
 | Fuzz runs | 256 per fuzz test locally (default profile); 1,000 per fuzz test in CI (`FOUNDRY_PROFILE=ci`) |
 | Deployed bytecode | **5,893 bytes** (EIP-170 limit 24,576 bytes; headroom 18,683 bytes) |
 | Deployment cost | **1,273,083 gas** (measured with `forge test --gas-report`) |
-| Demo state | `localStorage` key `fundchain-demo-v1`; 6 seeded campaigns; simulated ETH and USDC balances; two demo wallets |
+| Demo state (simulation mode) | `localStorage` key `fundchain-demo-v1`; 6 seeded campaigns; simulated ETH and USDC balances; two demo wallets. No network calls, no real funds |
+| On-chain mode | Connect an injected wallet (EIP-6963 discovery + `window.ethereum` fallback); contract resolved from `?contract=` → address saved in the wallet dialog → `docs/config.js` for that chain. Anvil Localhost (chain 31337) is preconfigured with `0x5FbDB2315678afecb367f032d93F642f64180aa3`; Sepolia (11155111) has an empty placeholder |
+| On-chain transactions | `launch`, `pledge` (ETH with `value = amount`; ERC-20 after `approve` when allowance is insufficient), `unpledge`, `claim`, `refund`, `cancel` — all signed in the wallet |
+| On-chain metadata | Campaign titles/stories/categories/icons are browser-local (`localStorage` key `fundchain-onchain-meta-v1`); the contract stores no title, story or backer count |
 | Demo statuses | `upcoming`, `live`, `funded`, `failed`; "Missed" is the label shown for `failed` |
-| Live demo rule | No wallet, no RPC, no real funds — the hosted demo reproduces the contract rules in the browser; the contract is the source of truth for settlement |
+| Live demo rule | Hosted demo opens in simulation mode (no wallet/RPC needed). On-chain mode makes real transactions on the connected network — verified against local Anvil only, not Sepolia/mainnet |
 
 **The one-sentence pitch:** FundChain moves crowdfunding escrow from a company account
 into a Solidity contract, so any creator can launch a campaign, backers can pledge and
@@ -215,10 +227,12 @@ HTML/CSS/JavaScript, GitHub Actions + Pages, ETH/ERC-20) and a toolchain strip.
 > The suite has **65 tests**, including four fuzz tests that run 1,000 inputs each in
 > continuous integration.
 >
-> The frontend is **plain HTML, CSS and JavaScript**. No framework, no build step and
-> no external dependency — it is served directly from the `docs/` folder by **GitHub
-> Pages**. **GitHub Actions** runs formatting, a size check and the full test profile on
-> every push. And the one lifecycle covers both native **ETH** and standard **ERC-20**
+> The frontend is **plain HTML, CSS and JavaScript** with no framework, bundler or
+> external dependency — served directly from the `docs/` folder by **GitHub Pages**.
+> It has two modes: a zero-setup simulation and an on-chain mode that connects an
+> injected Ethereum wallet (EIP-1193/EIP-6963) and sends real transactions to the
+> contract. **GitHub Actions** runs formatting, a size check and the full test profile
+> on every push. And the one lifecycle covers both native **ETH** and standard **ERC-20**
 > tokens. The important point is that there is no off-chain backend server holding
 > state: the smart contract is the backend logic.
 
@@ -244,10 +258,12 @@ walkthrough. Do not describe every screenshot — the browser is the demo.
 > deadline, `claim` pays the creator only if the goal was met; `refund` pays each
 > backer only if the goal was missed.
 >
-> One honest boundary: the hosted interface is a **simulation**. It uses simulated ETH
-> and USDC balances stored in the browser, so we can show every flow without a wallet
-> or real funds. The rules it reproduces are the contract's rules, and the Solidity
-> contract remains the source of truth. Let me show you on the live demo.
+> The interface opens in a **simulation** that uses simulated ETH and USDC balances in
+> the browser, so every flow can be shown without a wallet or real funds. From the
+> header we can also **connect a browser wallet** and switch to on-chain mode, where the
+> same buttons sign real ETH and ERC-20 transactions against the deployed contract. The
+> Solidity contract remains the source of truth for settlement. Let me show you on the
+> live demo.
 
 *(Switch to the browser tab with the hosted demo. Follow Section 4; come back to Slide 6
 after the demo. If the network fails, use the local fallback in Section 4.1 or point to
@@ -268,16 +284,20 @@ maximum fee, ≤ 90 days per campaign), five future-scope items, thank-you line.
 > enforced by code, the fee can never exceed five per cent, and ETH and ERC-20
 > campaigns share one tested lifecycle.
 >
-> We are equally clear about what is **not** done. The hosted demo simulates balances
-> and is not yet connected to a wallet. The contract has not had an independent audit.
-> And the owner is a single account. That gives us five concrete next steps:
+> We are equally clear about what is **not** done. Wallet connection and on-chain ETH
+> and ERC-20 pledges work, but we have verified them only against a local Anvil chain —
+> not on Sepolia or mainnet — and campaign titles and stories are kept in browser
+> storage because the contract does not store them. The contract has not had an
+> independent audit, and the owner is a single account. That gives us five concrete next
+> steps:
 >
-> **One**, connect a real wallet such as MetaMask or wagmi, deploy to Sepolia and
-> verify on Etherscan. **Two**, index events with a subgraph for discovery and
-> notifications. **Three**, production hardening: an independent audit, a multisig
-> with a timelock as owner, and explicit support for fee-on-transfer tokens. **Four**,
-> milestone funding, so creators receive funds in tranches approved by backers. And
-> **five**, mobile packaging with account abstraction and gasless onboarding.
+> **One**, deploy to Sepolia, verify on Etherscan and put the address in `config.js`.
+> **Two**, index events with a subgraph for discovery and notifications, so campaign
+> metadata and backer counts do not depend on one browser. **Three**, production
+> hardening: an independent audit, a multisig with a timelock as owner, and explicit
+> support for fee-on-transfer tokens. **Four**, milestone funding, so creators receive
+> funds in tranches approved by backers. And **five**, mobile packaging with account
+> abstraction and gasless onboarding.
 >
 > Thank you. We are happy to take questions and to walk through any function in the
 > code.
@@ -290,6 +310,8 @@ maximum fee, ≤ 90 days per campaign), five future-scope items, thank-you line.
 
 - Open the hosted demo: <https://aryann-4.github.io/crowdfunding-platform/>.
 - Click **Reset demo** in the footer once so you start from the six seeded campaigns.
+  The page opens in **simulation mode** (header shows “Demo network”). Do not connect a
+  real wallet unless you deliberately want the optional on-chain segment (Section 4.2.1).
 - Open the repository in a second browser tab: <https://github.com/Aryann-4/crowdfunding-platform> — so you can show the code instantly if asked.
 - Keep a terminal in the repository with `forge test` already run once (scrollback visible), and a third tab ready for the local fallback if needed:
 
@@ -328,13 +350,13 @@ the spendable balance for the selected asset.
 | --- | --- | --- | --- | --- |
 | 1 | Load the page, point at the four statistic cards and the campaign cards. | The numbers are computed from the demo state; three live, two funded, one missed. | "These are the six simulated campaigns. Status is derived from the clock and pledged versus goal, exactly like the contract's time guards and success condition." | `statusOf()` ≈ `_requireActive`, `claim`/`refund` guards |
 | 2 | In the campaigns section, click **Live**, then **Missed** (shows the failed campaign), then **All**. | The grid filters to live or failed campaigns; the active button is highlighted and marked pressed. | "Discovery is a frontend concern; the contract only stores ids, assets, amounts and timestamps, and emits events an indexer would use." | Events (`CampaignLaunched`, `Pledged`, …) are the indexing surface |
-| 3 | Click **Connect wallet** (top-right), show the two demo accounts ("Demo account" and "Second account") and choose `0xA14c...9C42`. | The button now shows the truncated address; its tooltip lists 10 ETH and 25,000 USDC. | "This replaces signing for the demo. No seed phrase, no extension, no real funds." | Represents `msg.sender`; no on-chain equivalent |
+| 3 | Click **Connect wallet** (top-right). Point out the browser-wallet section at the top (empty if no extension is installed) and the two demo accounts under "Simulation accounts". Choose `0xA14c...9C42`. | The button now shows the truncated address; its tooltip lists 10 ETH and 25,000 USDC. The pill stays "Demo network". | "For this walkthrough I am choosing a simulated account — no extension, no real funds. The buttons above it list real browser wallets and switch the page to on-chain mode; I will show that only if you want to see a live transaction." | Represents `msg.sender`; the real-wallet buttons use EIP-1193 `eth_requestAccounts` |
 | 4 | Open **Solar micro-grids for Kibera** ("Back this campaign") → in the pledge dialog enter `999` ETH and click **Pledge now**. Then enter `0.5` and pledge. | First: inline error "more than your demo balance", `aria-invalid` set next to the field. Then: raised rises from 31.4 to 31.9, backers from 184 to 185, the dialog's balance line drops from 10 to 9.5 ETH (and the header tooltip agrees), toast confirms. | "Validation is the same idea as `InvalidAmount`: positive and affordable. A pledge adds to both the campaign total and my personal ledger." | `pledge(id, amount)`: active window, asset checks, `campaign.pledged += amount`, `pledgedAmount[id][sender] += amount`, `Pledged` event |
 | 5 | Open the same campaign's detail dialog; point at "You have pledged 0.5 ETH" and click **Withdraw pledge**. | The pledge clears, wallet returns to 10 ETH, raised returns to 31.4, backers to 184; the withdraw button disappears. | "This is `unpledge`: allowed only while the campaign is live, and the accounting is reduced before the transfer goes out." | `unpledge(id, amount)`: not canceled, `startAt ≤ now < endAt`, decrements both balances, then `_payout` |
-| 6 | Click **Launch campaign**; submit with the title empty, then with goal `0`; then create a campaign with title "Community solar for Oakwood", goal `25`, ETH, 30 days and a short story. | Both invalid submissions show field-level errors and no campaign is added. The valid one appears at the top of the grid as **Live**, raised 0 of 25 ETH. | "The demo validates a title and a positive goal, and offers durations of 7, 14, 30, 60 or 90 days — so it cannot create a campaign that breaks the contract's 90-day limit. On-chain, `launch` sets `startAt = now` and `endAt = now + duration`." | `launch(token, goal, startAt, endAt)` + `CampaignLaunched` |
+| 6 | Click **Launch campaign**; submit with the title empty, then with goal `0`; then create a campaign with title "Community solar for Oakwood", goal `25`, ETH, 30 days and a short story. | Both invalid submissions show field-level errors and no campaign is added. The valid one appears at the top of the grid as **Live**, raised 0 of 25 ETH. | "This simulation validates a title and a positive goal, and offers durations of 7, 14, 30, 60 or 90 days — so it cannot create a campaign that breaks the contract's 90-day limit. In simulation the campaign goes live immediately; on-chain, `launch` takes explicit `startAt`/`endAt` and the dApp schedules the start shortly after the latest block." | `launch(token, goal, startAt, endAt)` + `CampaignLaunched` |
 | 7 | Open **Open-source prosthetic hand** (funded) and **Community radio for the Andes** (failed, no pledge). | Funded shows a disabled **Goal reached**; failed without a pledge shows a disabled **Campaign ended**. | "Whether a settlement action exists depends on the outcome: successful campaigns are claimable by the creator; failed campaigns are refundable by each backer who pledged." | `claim` guard `pledged ≥ goal`; `refund` guard `pledged < goal` |
 | 8 | (Optional, 45 s) Demonstrate **refund** by simulating time passing. Back Solar micro-grids with 0.5 ETH if you have not already; open DevTools console and run the snippet below; reload; open the campaign and click **Claim refund**. | The card becomes **Missed**; the dialog offers **Claim refund**; clicking it returns 0.5 ETH and clears the pledge. | "In the browser we simulate the deadline passing, just as the Foundry tests use `vm.warp`. In the contract the same rule is enforced with `block.timestamp > endAt` and `pledged < goal`." | `refund(id)`: `now > endAt`, `pledged < goal`, balance > 0, zeroes ledger, reduces total, emits `Refunded`, pays out |
-| 9 | Click **Reset demo** in the footer. | The six seeded campaigns return and the wallet disconnects. | "Reset clears the browser state so the next examiner gets the same starting point." | No on-chain equivalent; the hosted demo is stateless on the server |
+| 9 | Click **Reset demo** in the footer. | The six seeded campaigns return and the demo wallet disconnects. (If a real wallet were connected, use **Disconnect** in the wallet dialog instead; Reset only resets the simulation state.) | "Reset clears the simulation state so the next examiner gets the same starting point." | No on-chain equivalent; the hosted demo is stateless on the server |
 
 **Snippet for step 8 (paste into the browser DevTools console):**
 
@@ -358,10 +380,52 @@ campaign. Be transparent that
 this is a demo device for compressing time; the contract has no such switch and uses
 `block.timestamp`.
 
-**If asked during the demo "Is this a real transaction?"** Answer plainly: "No — the
-hosted demo is a simulation with browser balances so it works without a wallet or
-testnet. The contract is verified separately by 65 Foundry tests; connecting this UI to
-a wallet is future work." Never imply simulated activity is on-chain.
+**If asked during the demo "Is this a real transaction?"** Answer plainly. In the
+default **simulation mode**: "No — this mode uses browser balances so the demo works
+without a wallet or testnet; the transaction counts here are simulated. The contract
+rules it mirrors are verified separately by 65 Foundry tests." In **on-chain mode**
+(header pill names the network, e.g. "Anvil Localhost", and the banner names the
+contract): "Yes — that was signed in my wallet and sent to the contract on this
+network; the campaign total I just refreshed is read from the chain." Never imply
+simulated activity is on-chain, and never call a local-Anvil transaction a mainnet one.
+
+### 4.2.1 Optional on-chain segment (3–4 minutes, needs a wallet + local Anvil)
+
+Rehearse this only if the presentation machine has MetaMask (or another injected
+wallet) and Anvil/Foundry available; otherwise keep the hosted simulation walkthrough.
+Full setup commands are in the README ("Try on-chain mode locally"). In short:
+`anvil` on `127.0.0.1:8545` (chain 31337), deploy `CrowdfundingPlatform` from Anvil
+account #0 so it lands at `0x5FbDB2315678afecb367f032d93F642f64180aa3` (already in
+`docs/config.js`), optionally deploy `MockERC20` and mint yourself tokens, and import an
+Anvil test account into the wallet. Anvil accounts are public test keys — never use
+them with real funds. The hosted GitHub Pages site can be used with local Anvil only if
+the wallet is on chain 31337 and the page is allowed to reach it (in practice, serve
+`docs/` locally with `make demo`).
+
+| # | Do this | Point this out | Say this | Contract mirror |
+| --- | --- | --- | --- | --- |
+| O1 | Open `http://127.0.0.1:8787/`, click **Connect wallet**. The dialog lists detected browser wallets (EIP-6963) and keeps the two demo accounts below. Choose the browser wallet and approve the connection. | Header pill changes to the network name, a banner names the contract, and the empty on-chain grid says no on-chain campaigns yet. | "The dApp only sees the account the wallet exposes; signing happens inside the wallet. On-chain mode reads campaigns straight from the contract." | `eth_requestAccounts`; reads `campaignCount` and `getCampaign(id)` |
+| O2 | Click **Launch campaign**, fill a title, ETH, goal `10`, duration `7` days, and publish. | The transaction is signed in the wallet; for about 20 seconds the new card is **Upcoming**, then **Live**. | "`launch` requires `startAt ≥ block.timestamp` and `endAt > startAt`, so the dApp schedules the start 20 seconds after the latest block. The title and story stay in localStorage because the contract does not store them." | `launch(address(0), 10e18, startAt, endAt)`; `CampaignLaunched` |
+| O3 | Open the campaign, click **Back this campaign on-chain**, enter a small ETH amount, confirm. Then open the detail dialog and click **Withdraw my pledge**. | The wallet prompts once per action; the raised total, progress bar and your pledge refresh from the chain after each receipt; **Withdraw** disappears after use. | "For ETH, `pledge` is payable and requires `msg.value == amount`. Unpledge returns the full recorded pledge while the campaign is live — here the read-back comes from the chain, not localStorage." | `pledge{value: amount}(id, amount)`; `unpledge(id, amount)` |
+| O4 | (Optional ERC-20) Launch a campaign with **Other ERC-20 token…** and the deployed token address, then pledge from a wallet that holds the token. | The pledge dialog shows the token balance and an approval note; the wallet asks for **approve** first, then **pledge**. | "ERC-20 tokens are pulled with `transferFrom`, so the dApp first checks `allowance` and only asks for approval when it is too low. Non-standard tokens like USDT need the allowance reset to zero first, and the dApp handles that." | `approve(platform, amount)` then `pledge(id, amount)` |
+| O5 | Click **Disconnect** in the wallet dialog. | The simulation campaigns and the Demo network pill return; **Reset demo** is available again. | "Disconnecting clears the auto-reconnect key and restores the simulation state, so the hosted demo still works with no wallet." | `eth_accounts` is empty; no chain state is changed |
+
+**If asked about timing or settlement during on-chain mode:** status uses the latest
+block's `block.timestamp` anchored in the browser, not the computer clock, so the cards
+agree with the contract's guards. After the deadline, a missed campaign offers **Claim
+refund on-chain** to a wallet that pledged, and a funded campaign offers **Claim funds
+(creator)** only to the creator's address. Use `cast rpc evm_increaseTime` / `evm_mine`
+on Anvil to fast-forward time for this demonstration.
+
+**What was actually tested:** during development an automated headless-Chromium run
+against local Anvil passed 10 groups with no console errors — wallet connect via an
+injected provider, launch and pre-start cancel, reload with silent auto-reconnect, ETH
+launch/pledge/unpledge/re-pledge, ERC-20 launch + approve + pledge, account switch,
+overfunding to 600 TUSD against a 500 goal, time-jump refund (exactly 3 ETH out) and
+creator claim (600 TUSD out, fee included), backer-cannot-claim, validation errors,
+contract validation, disconnect → simulation restored, and the original demo-wallet
+pledge. That script lives outside the repository; there is no committed browser test
+suite. Sepolia and mainnet were not tested.
 
 ### 4.3 Fallback if the browser or network fails
 
@@ -828,9 +892,12 @@ fuzz test instead of 256.
   reentrancy test is a real attack simulation, not just a guard check.
 - The fuzz tests cover arithmetic paths for random inputs but are not a full
   handler-based invariant campaign; that is stated as future work in the report.
-- The UI verification is a **manual** 22-check acceptance walkthrough (report
-  Table 8.9), not an automated browser test suite. Do not claim Playwright/Selenium
-  coverage that does not exist.
+- The UI verification in the report is a **manual** 22-check acceptance walkthrough
+  (report Table 8.9) of the original simulation screens, not a committed automated
+  browser test suite. For the wallet/on-chain addition, a headless-Chromium script was
+  run against a local Anvil node during development (10 scenario groups, all passing);
+  that script is not part of the repository or CI. Do not claim a committed
+  Playwright/Selenium suite or any Sepolia/mainnet test coverage.
 - No test was deleted or weakened to obtain a pass; there are 65 tests and all 65 pass.
 
 ---
@@ -843,10 +910,11 @@ In a traditional web app, a server validates requests, keeps a database and move
 money through a payment gateway. FundChain has none of those. The **smart contract is
 the backend**: its storage is the database, its functions are the API, its guards are
 the business rules, its events are the audit log and the chain's transaction
-processing is the settlement. The frontend in `docs/` is a presentation layer — in the
-hosted demo it simulates the asset balances, and in a production client it would read
-the contract through a wallet or RPC provider. This is why there is no API key, server
-or database to explain.
+processing is the settlement. The frontend in `docs/` is a presentation layer with two
+modes: simulation mode uses browser-local balances, and on-chain mode reads the contract
+and sends transactions through the browser wallet's EIP-1193 provider (no dApp server,
+API key or database). Campaign titles/stories are browser-local metadata in on-chain
+mode, because the contract does not store them.
 
 ### 7.2 Deployment script (`script/Deploy.s.sol`)
 
@@ -917,40 +985,61 @@ reproducible, and CI fuzzes more aggressively than the local default.
 
 ---
 
-## 8. Frontend demo explained
+## 8. Frontend dApp explained
+
+The `docs/` folder is a dependency-free static dApp with **two modes** sharing one UI:
+
+- **Simulation mode** (default, zero setup) — the original browser-only walkthrough with
+  simulated ETH/USDC balances in `localStorage`. No network calls and no real funds.
+- **On-chain mode** — a real EIP-1193 browser wallet signs transactions against a
+  deployed `CrowdfundingPlatform` contract: ETH and ERC-20 launch, ETH pledge, ERC-20
+  approve + pledge, unpledge, creator claim, pre-start cancel, and backer refund.
 
 ### 8.1 Files and architecture
 
 | File | Role |
 | --- | --- |
-| `docs/index.html` | Structure: header with wallet button, hero, stats cards, campaign grid with status filters and a footer Reset demo control, "how it works" and FAQ sections, and the four modal dialogs (wallet, launch, pledge, detail) with ARIA attributes (`role="dialog"`, `aria-modal`, `aria-labelledby`, `aria-hidden`). |
-| `docs/styles.css` | Paper-and-ink design system: warm off-white background, deep-green primary, dark ink text, serif display type, cards, responsive grid and modal styles. |
-| `docs/app.js` | All state and logic: seeding, load/save, derived status, rendering, pledge/unpledge/launch/refund, wallet, modals, focus trap, deep links. |
+| `docs/index.html` | Structure: header with wallet button and network pill, mode banner, hero, stats cards, campaign grid with status filters, footer Reset demo control, "how it works" and FAQ sections, and the four modal dialogs (wallet, launch, pledge, detail) with ARIA attributes (`role="dialog"`, `aria-modal`, `aria-labelledby`, `aria-hidden`). Loads `config.js`, `chain.js`, `wallet.js`, `app.js`. |
+| `docs/styles.css` | Paper-and-ink design system: warm off-white background, deep-green primary, dark ink text, serif display type, cards, responsive grid, modal, wallet and mode-banner styles. |
+| `docs/config.js` | `window.FUNDCHAIN_CONFIG`: supported networks, RPC URLs for `wallet_addEthereumChain`, explorer links, `contractAddress` per chain, optional token suggestions. Anvil Localhost (31337) points at `0x5FbDB2315678afecb367f032d93F642f64180aa3`; Sepolia (11155111) has an empty placeholder. |
+| `docs/chain.js` | `window.FundChainChain`: hand-written function selectors/ABI encoders/decoders (no ethers/viem), `parseUnits`/`formatUnits` using `BigInt`, JSON-RPC helpers, `getCampaignCount`/`getCampaign`/`getPledgedAmount`, token `symbol()`/`decimals()`/`balanceOf`/`allowance`, `getCode`, `sendTransaction` (estimate gas → `eth_sendTransaction` → wait for receipt) and decoding of the 18 custom errors into readable messages. |
+| `docs/wallet.js` | `window.FundChainWallet`: EIP-6963 provider discovery plus `window.ethereum` fallback, `connect` (`eth_requestAccounts` + `eth_chainId`), `switchChain` (`wallet_switchEthereumChain` with `wallet_addEthereumChain` fallback), account/chain/disconnect event subscriptions, `revoke`. |
+| `docs/app.js` | All state and logic: simulation functions plus the on-chain layer (`onchain` state, `loadOnchain`, `refreshChainClock`/`chainNow`, `tryAutoConnect`, `activateWalletSession`, `refreshSession`, `disconnectRealWallet`, `useContractFromInput`, `openOnchainPledge`/`confirmOnchainPledge`, `publishOnchainCampaign`, `unpledgeOnchain`, `refundOnchain`, `claimOnchain`, `cancelOnchainCampaign`, `sendOnchainTx`). |
 | `docs/assets/` | Emoji artwork (SVG) and fonts. |
-| `docs/screenshots/` | Five 1440 × 1000 screenshots used in the README and report (Figures 6.3–6.7). |
+| `docs/screenshots/` | Five 1440 × 1000 screenshots of the simulation mode used in the README and report (Figures 6.3–6.7). |
 
-No framework, no bundler, no `package.json`, no network calls, no external scripts.
+No framework, no bundler, no `package.json`, no external scripts. Simulation mode makes
+no network calls; on-chain mode talks only to the connected wallet provider.
 
 ### 8.2 State model and persistence
 
-- Storage key: `fundchain-demo-v1` in `localStorage`. The stored object has
+- Simulation storage key: `fundchain-demo-v1` in `localStorage`. The stored object has
   `campaigns` (array), `pledges` (map campaign id → amount pledged by the single demo
   visitor), `wallet` (`null` or `{address, label, eth, usdc}`) and `filter` (active
   status filter).
 - On first load (or if the stored data is missing/malformed), `makeSeed()` creates six
   campaigns with a mix of ETH/USDC, live/funded/failed statuses (table in Section 4.1).
-  `save()` writes after each mutation; `Reset demo` removes the key and re-seeds,
-  disconnects the wallet and clears filters.
+  `save()` writes after each mutation and is a no-op in on-chain mode; `Reset demo`
+  removes the key and re-seeds, disconnects the demo wallet and clears filters.
 - Demo wallets: `0xA14c...9C42` (10 ETH, 25,000 USDC) and `0x7B02...31E8` (2.5 ETH,
   5,000 USDC). No key, seed phrase or signature is involved.
-- Each seeded campaign has id `"1"` … `"6"`; campaigns launched in the demo get
-  `c${Date.now()}`.
+- Each seeded campaign has id `"1"` … `"6"`; campaigns launched in simulation mode get
+  `c${Date.now()}`; on-chain campaign ids are their `uint256` contract ids as strings.
+- When an on-chain session activates, the simulation state is parked in `simState` and
+  `state` becomes a view over `onchain.campaigns`/`onchain.pledges`. Disconnecting or
+  leaving the chain view restores `simState` untouched (`leaveChainView()` also clears
+  `onchain.active`, so the UI cannot get stuck in a mixed mode).
+- Other storage keys: `fundchain-wallet-auto-v1` (provider key `rdns || id`, or
+  `"injected"`, for silent reconnect via `eth_accounts`; cleared by Disconnect),
+  `fundchain-contract-<chainId>` (address saved from the wallet dialog),
+  `fundchain-onchain-meta-v1` (campaign title/category/story/emoji keyed by
+  `chainId:contract:id` — UI convenience only, not on-chain data).
 
 ### 8.3 Status derivation — the contract rules in the browser
 
 ```js
 function statusOf(campaign) {
-  const now = Date.now();
+  const now = campaignNow(campaign); // chain clock in on-chain mode, Date.now() in simulation
   if (campaign.canceled) return "failed";
   if (now < campaign.startAt) return "upcoming";
   if (now <= campaign.endAt) return "live";
@@ -961,45 +1050,71 @@ function statusOf(campaign) {
 - `upcoming` ↔ before `startAt`; `live` ↔ `startAt ≤ now ≤ endAt` (inclusive, matching
   `_requireActive`); `funded` ↔ after `endAt` with `pledged ≥ goal` (claimable);
   `failed` (label "Missed") ↔ after `endAt` with `pledged < goal` (refundable).
+- **Chain clock:** in on-chain mode `refreshChainClock()` reads the latest block's
+  `timestamp`, stores it as `chainClock.timestamp` and anchors it against
+  `performance.now()`; `chainNow()` advances from that anchor. Statuses therefore agree
+  with `block.timestamp` even if the computer clock or timezone differs. Simulation mode
+  keeps `Date.now()`.
 - The four stat cards aggregate from `state.campaigns`: total pledged in ETH across ETH
-  campaigns, total pledged in USDC across USDC campaigns, number of live campaigns, and
-  sum of backers.
+  campaigns, total pledged in stablecoins (`USDC`, `USDT`, `DAI`, `TUSD` symbols) across
+  those campaigns, number of live campaigns, and total backers. In on-chain mode the
+  backers card shows "—" (the contract does not count backers), and the labels/notes are
+  switched to say so.
 
 ### 8.4 Functions in `docs/app.js` and their contract mirrors
+
+**Simulation mode (original functions, unchanged behaviour):**
 
 | `app.js` function | What it does | Contract counterpart |
 | --- | --- | --- |
 | `makeSeed()`, `loadState()`, `save()` | Seed, load and persist the simulated state | None — presentation/demo layer |
 | `statusOf(campaign)`, `statusLabel()` | Derive the phase from timestamps and `pledged` vs `goal` | `_requireActive`, `claim`/`refund` guards |
 | `render()`, `renderStats()`, `renderCampaigns()`, `renderWallet()` | Re-render stats, filtered cards and wallet button; `escapeHtml()` prevents markup injection from campaign text | View functions conceptually (`getCampaign`, getters) |
-| `openWallet()`, `connectWallet(address)` | Choose a simulated wallet; if a pledge was pending, continue to the pledge dialog after connecting | Represents the backer's account / `msg.sender` |
+| `openWallet()`, `connectWallet(address)` | Open the wallet dialog; choose a demo wallet (or connect a real provider); if a pledge was pending, continue to the pledge dialog after connecting | Represents the backer's account / `msg.sender` |
 | `openDetail(id)` | Fill the detail dialog; show `Withdraw pledge` only when `live` and the visitor has a pledge; primary action: "Back this campaign" (live), "Claim refund" (failed and visitor pledged), "Goal reached"/"Starts soon"/"Campaign ended" (disabled otherwise) | `getCampaign(id)` + `pledgedAmount(id, backer)` read pattern; UI for `unpledge`/`refund` |
-| `openPledge(id)`, `confirmPledge()` | Require a wallet (else open wallet first) and a live campaign; validate finite amount > 0 and ≤ simulated balance with inline error and `aria-invalid`; on success subtract from the wallet balance, add to `campaign.pledged`, increment `backers` on the visitor's first pledge, add to `state.pledges[id]`, save and re-render | `pledge(id, amount)`: active check, positive/affordable amount, ledger and total credit |
-| `withdrawPledge(id)` | Only while `live`; return the whole visitor pledge to the simulated wallet, reduce `campaign.pledged`, decrement `backers`, zero the pledge entry, re-render and reopen detail | `unpledge(id, amount)` — note the demo only offers a full withdrawal of the visitor's pledge, not partial amounts over time |
-| `refundPledge(id)` | Only when `failed` and the visitor has a pledge; return the amount to the wallet, reduce `campaign.pledged`, clear the pledge, close dialogs | `refund(id)` |
-| `launchCampaign(event)` | Validate non-empty title and finite goal > 0; read category, token (ETH/USDC), duration (7/14/30/60/90 days) and optional story; create a campaign with `startAt = Date.now()`, `endAt = Date.now() + duration × DAY`, `pledged = 0`; prepend it, set filter to "all", save, render, reset form | `launch(token, goal, startAt, endAt)` + `CampaignLaunched` |
-| `resetDemo()` | Remove the storage key, rebuild the seed, close dialogs, re-render | None (demo convenience) |
+| `openPledge(id)`, `confirmPledge()` | In simulation mode: require a demo wallet (else open wallet first) and a live campaign; validate finite amount > 0 and ≤ simulated balance with inline error and `aria-invalid`; on success subtract from the wallet balance, add to `campaign.pledged`, increment `backers` on the visitor's first pledge, add to `state.pledges[id]`, save and re-render. In on-chain mode they delegate to `openOnchainPledge` / `confirmOnchainPledge` | `pledge(id, amount)`: active check, positive/affordable amount, ledger and total credit |
+| `withdrawPledge(id)` | In simulation mode: only while `live`; return the whole visitor pledge to the simulated wallet, reduce `campaign.pledged`, decrement `backers`, zero the pledge entry, re-render and reopen detail. On-chain mode delegates to `unpledgeOnchain` | `unpledge(id, amount)` — the dApp offers a full withdrawal of the wallet's recorded pledge, not partial amounts |
+| `refundPledge(id)` | Simulation mode: only when `failed` and the visitor has a pledge; return the amount to the wallet, reduce `campaign.pledged`, clear the pledge, close dialogs | `refund(id)` |
+| `launchCampaign(event)` | Simulation mode: validate non-empty title and finite goal > 0; read category, token (ETH/USDC), duration (7/14/30/60/90 days) and optional story; create a campaign with `startAt = Date.now()`, `endAt = Date.now() + duration × DAY`, `pledged = 0`; prepend it, set filter to "all", save, render, reset form. On-chain mode delegates to `publishOnchainCampaign` | `launch(token, goal, startAt, endAt)` + `CampaignLaunched` |
+| `resetDemo()` | Remove the storage key, rebuild the seed, close dialogs, re-render (in on-chain mode it resets the parked simulation state and flags) | None (demo convenience) |
 | `wireEvents()`, modal/focus handlers | Attach click/submit/input handlers; open/close dialogs; trap Tab focus; close on Escape; restore focus to the trigger; clear errors on input | None (UI concerns) |
 | `handleDemoParams()` | `?demo=launch`, `?demo=pledge`, `?demo=detail`, `?demo=wallet` open the matching dialog (launch pre-fills "Community solar for Oakwood", ETH, goal 25, 30 days; pledge connects a wallet if needed and opens the pledge dialog for campaign 1; detail opens campaign 1) | None — demonstration/presentation convenience |
 
-### 8.5 Demo versus contract: be upfront about the differences
+**On-chain layer (added for wallet connection and token acceptance):**
 
-| Aspect | Browser demo | Contract |
+| `app.js` function | What it does | Contract counterpart |
 | --- | --- | --- |
-| Funds | Simulated balances in `localStorage` | Real ETH or ERC-20 held in escrow |
-| Identity | Choose one of two demo wallets; no signature | `msg.sender` after a signed transaction from a wallet |
-| Assets | ETH or USDC only (displayed as tokens) | ETH or any standard ERC-20 contract |
-| Time | Real browser clock; the deadline can only pass naturally (or be simulated for a demo by editing `endAt` in DevTools) | `block.timestamp` of each block |
-| Launch | Fixed durations 7/14/30/60/90 days; validates title and positive goal | `startAt` and `endAt` arbitrary within [start ≤ end, duration ≤ 90 days]; no title/story on-chain |
-| Unpledge | Full withdrawal of the visitor's single pledge per campaign | Partial or full unpledge of the recorded balance |
-| Cancel | No cancel controls (a canceled campaign would be treated as failed if it existed in state) | Creator can `cancel` before `startAt` |
-| Claim | No creator claim action; funded campaigns show a disabled "Goal reached" | Creator calls `claim` after the deadline and receives pledged − fee |
-| Fees | Not modelled in the demo balances | Fee in basis points, read at claim time, cap 500 bps (5%) |
-| Persistence | Browser `localStorage` | On-chain storage across blocks and nodes |
+| `connectRealWallet(provider)`, `activateWalletSession(...)` | Connect the chosen EIP-1193 provider, read account + chain, remember the provider key for silent reconnect, subscribe to `accountsChanged`/`chainChanged`/`disconnect`; then `refreshSession()` | `eth_requestAccounts`, `eth_chainId`; no contract call |
+| `resolveContract(chainId)` | Contract address order: `?contract=` query parameter → `localStorage["fundchain-contract-<chainId>"]` → `config.js` `contractAddress` for that chain | The address the dApp calls |
+| `useContractFromInput()` | Validate the pasted address, check `getCode` is non-empty, save it per chain, reload campaigns | `eth_getCode`; then reads below |
+| `refreshSession(source)`, `loadOnchain()`, `tryAutoConnect()` | Resolve contract; read `campaignCount` and for each id (newest first, capped at 60) `getCampaign(id)` and `pledgedAmount(id, connectedAddress)` in parallel; read token `symbol()`/`decimals()`, platform fee, and the chain clock; merge browser metadata; activate the on-chain view. Auto-reconnect runs `eth_accounts` silently on load and never prompts | `campaignCount()`, campaigns getter, `pledgedAmount` mapping, `platformFeeBps()`, token `symbol()`/`decimals()` |
+| `openOnchainPledge(campaign)`, `confirmOnchainPledge()` | Read the connected wallet's ETH balance, or token `balanceOf` + `allowance(owner, platform)`; show the balance and an approval hint; validate amount via `Chain.parseUnits` (BigInt, exact decimals), > 0 and ≤ balance; then send `pledge` (ETH `value = amount`) or, for ERC-20, reset allowance to 0 if a smaller non-zero allowance exists, `approve(platform, amount)` if allowance is insufficient, then `pledge(id, amount)`. Reload from chain after the receipt | `pledge(id, amount)` payable; `approve` + `pledge` for ERC-20; custom-error reverts decoded into inline errors |
+| `sendOnchainTx(tx)` | Estimate gas (`eth_estimateGas`, so a reverting transaction is explained before the wallet prompt), then `eth_sendTransaction` and poll `eth_getTransactionReceipt` until confirmed; a rejection is reported as a wallet rejection | Any state-changing contract call |
+| `publishOnchainCampaign()` | Validate title, duration 1–90 days, story length, token (`ETH`, a listed token, or a pasted ERC-20 address whose `symbol`/`decimals` are read on-chain) and goal via `parseUnits`; compute `startAt = max(browser now, latest block timestamp) + 20 s` and `endAt = startAt + duration × 86400`; send `launch(tokenAddress, goal, startAt, endAt)`; save title/category/story/emoji in `fundchain-onchain-meta-v1` for the new id; reload | `launch(address _token, uint256 _goal, uint64 _startAt, uint64 _endAt)`; `startAt ≥ block.timestamp` and `endAt > startAt` are enforced on-chain |
+| `unpledgeOnchain(id)`, `refundOnchain(id)`, `claimOnchain(id)`, `cancelOnchainCampaign(id)` | Send `unpledge(id, fullPledgedAmount)`, `refund(id)`, `claim(id)` (creator only, goal met, after deadline), `cancel(id)` (creator only, before `startAt`); decode custom errors into toasts; reload and re-open the detail dialog | `unpledge`, `refund`, `claim`, `cancel` with the same guards |
+| `openDetail(id)`, detail actions | For on-chain campaigns show "—" for backers, "(you)" beside the creator when the connected account is the creator, and "Withdraw my pledge (on-chain)"; primary action: "Back this campaign on-chain" (live), "Claim refund on-chain" (failed, wallet pledged), "Claim funds (creator)" or "Funds claimed"/"Goal reached" (funded), disabled otherwise; cancel button appears for the creator before start | `pledgedAmount`, `creator`, `claimed`, `canceled`, time guards |
+| `disconnectRealWallet()` | Clear the auto-reconnect key, reset on-chain state, call `wallet_revokePermissions` when supported, restore the parked simulation state and re-render | None; chain state unchanged |
 
-The demo is therefore a **faithful walkthrough of the backer/creator journey and the
-status rules**, not a substitute for the contract. Do not claim it is connected to
-Ethereum.
+### 8.5 Simulation mode versus contract: be upfront about the differences
+
+| Aspect | Simulation mode | Contract (and on-chain mode) |
+| --- | --- | --- |
+| Funds | Simulated balances in `localStorage` | Real ETH or ERC-20 held in escrow; on-chain mode shows wallet balances and real totals read from the chain |
+| Identity | Choose one of two demo wallets; no signature | `msg.sender` after a transaction signed in the browser wallet |
+| Assets | ETH or USDC only (displayed as tokens) | ETH or any standard ERC-20; on-chain mode launches with ETH, listed tokens or any pasted ERC-20 address, and pledges after approve |
+| Time | Browser clock; the deadline can only pass naturally (or be simulated for a demo by editing `endAt` in DevTools) | `block.timestamp`; on-chain mode derives status from the latest block timestamp, and the contract enforces the guards |
+| Launch | Fixed durations 7/14/30/60/90 days; validates title and positive goal | `startAt`/`endAt` within the 90-day limit; on-chain mode starts 20 s after the latest block timestamp; title/story/category stored only in `localStorage` |
+| Unpledge | Full withdrawal of the visitor's single pledge per campaign | Partial or full `unpledge(id, amount)`; on-chain mode withdraws the wallet's full recorded pledge while live |
+| Cancel | No cancel controls (a canceled campaign would be treated as failed if it existed in state) | Creator calls `cancel` before `startAt`; on-chain mode exposes a creator-only cancel button before start |
+| Claim | No creator claim action; funded campaigns show a disabled "Goal reached" | Creator calls `claim` after the deadline and receives pledged − fee; on-chain mode offers this to the creator's connected address |
+| Fees | Not modelled in the demo balances | Fee in basis points, read at claim time, cap 500 bps (5%); the launch dialog shows the contract's current fee when in on-chain mode |
+| Backers count | Simulated counter | Not stored by the contract; on-chain cards show "On-chain escrow" and the detail shows "—" |
+| Persistence | Browser `localStorage` | On-chain storage across blocks and nodes; only campaign display metadata and the optional contract address are in `localStorage` |
+
+Simulation mode is therefore a **faithful walkthrough of the backer/creator journey and
+the status rules**, while on-chain mode exercises the real contract. Do not claim the
+simulation is connected to Ethereum, and do not claim on-chain mode was tested on
+Sepolia or mainnet — it was verified against local Anvil only.
 
 ### 8.6 Accessibility and UX points to mention
 
@@ -1009,11 +1124,16 @@ Ethereum.
   the dialog by toggling the `is-open` class off the modal; focus returns to the control
   that opened the dialog (`modalReturnFocus`).
 - Form errors are text in `role="alert"` elements next to the fields; inputs get
-  `aria-invalid="true"` and focus moves to the offending field.
+  `aria-invalid="true"` and focus moves to the offending field. Custom contract errors
+  are decoded into these messages, and offline gas estimation surfaces a revert before
+  the wallet prompt.
 - Responsive layout on narrow viewports (campaign grid 3 → 2 → 1 columns; the filter
   group moves below the section heading), visible focus styles, labelled controls.
-- The interface carries an explicit note that the demo uses simulated funds; the
-  design is paper-and-ink with status badges + colour.
+- The interface states its mode explicitly: simulation mode shows the "Demo network"
+  pill and notes that pledges are simulated; on-chain mode shows the chain name in the
+  pill, a banner naming the contract and signer, and the launch/pledge dialogs state
+  that the wallet will sign the transaction. The design is paper-and-ink with status
+  badges + colour.
 
 ---
 
@@ -1029,7 +1149,7 @@ presenters; merge or split as needed.
 | --- | --- | --- | --- |
 | **A — Contract and security** | `src/CrowdfundingPlatform.sol`, state machine, security reasoning, gas/size numbers | Trace `launch → pledge → unpledge → claim/refund` line by line; explain every guard and every custom error; explain CEI and the reentrancy test; justify `_payout` and `unchecked` | C |
 | **B — Tests, deployment and CI** | `test/`, `script/Deploy.s.sol`, `foundry.toml`, `Makefile`, `.github/workflows/test.yml` | Run `forge test`, the CI profile, and a targeted test; explain the fixture, the fuzz properties and the reentrancy attacker; explain each env variable and the CI steps | A |
-| **C — Frontend and live demo** | `docs/index.html`, `docs/styles.css`, `docs/app.js` | Drive the demo end to end; explain state/localStorage, `statusOf`, pledge/unpledge/launch/refund functions, the demo-vs-contract differences and accessibility choices | D |
+| **C — Frontend, wallet and live demo** | `docs/index.html`, `docs/styles.css`, `docs/config.js`, `docs/chain.js`, `docs/wallet.js`, `docs/app.js` | Drive both modes end to end; explain simulation state/localStorage, `statusOf` and the chain clock, the EIP-1193/EIP-6963 wallet flow, contract resolution, ETH vs ERC-20 approve + pledge, the demo-vs-contract differences and accessibility choices | D |
 | **D — Presentation, report and Q&A lead** | 6-slide deck, report, these notes | Open the deck, explain the problem and solution slides, keep time, answer scope/future questions, handle field management; know the report contents and where each chapter maps to the code | B |
 
 **What every member must be able to explain (no exceptions):**
@@ -1043,8 +1163,10 @@ presenters; merge or split as needed.
 5. What the owner can and cannot do, and the 500 bps fee cap.
 6. The evidence: 65 passing tests, four fuzz tests, 5,893 bytes, 1,273,083 deployment
    gas.
-7. The scope limits: the hosted demo is simulated, the contract is not audited, and a
-   wallet-connected frontend is future work.
+7. The scope limits: the hosted demo's default mode is simulated; wallet connection and
+   on-chain ETH/ERC-20 pledges exist but were verified only on local Anvil (not Sepolia
+   or mainnet); the contract is not audited; campaign titles/stories are browser-local
+   metadata in on-chain mode.
 
 **The 60-second codebase map every member should rehearse:**
 
@@ -1053,8 +1175,9 @@ presenters; merge or split as needed.
 > `claim` and `refund`, plus owner-only fee settings. Two, `test/`: 65 Foundry tests —
 > unit, boundary, access-control, reentrancy and fuzz — all passing. Three, `script/`
 > and the `Makefile`: environment-driven deployment and CI. Four, `docs/`: the static
-> browser demo that mirrors the lifecycle with simulated balances. The contract is the
-> source of truth; everything else verifies or demonstrates it."
+> dApp — a zero-setup simulation plus a wallet-connected on-chain mode that signs real
+> ETH and ERC-20 transactions. The contract is the source of truth; everything else
+> verifies or demonstrates it."
 
 **Rehearsal routine:** run the full presentation three times with a timer — once
 slide-only, once with the live demo, once with each member taking the lead on their
@@ -1389,28 +1512,39 @@ passed; 0 failed; 0 skipped". If `forge` is not on PATH, use
 `export PATH="$HOME/.foundry/bin:$PATH"`.
 
 **Q45. What is not tested automatically?**
-The browser UI: the checks grouped into the 14 areas of Table 8.9 are a manual
-acceptance walkthrough (dialogs, filters, validation, persistence, reset, deep links,
-keyboard and focus). There is no
-Playwright/Selenium suite and no live wallet integration; saying so is part of honest
-scope.
+The browser UI in the committed repository: the checks grouped into the 14 areas of
+Table 8.9 are a manual acceptance walkthrough (dialogs, filters, validation,
+persistence, reset, deep links, keyboard and focus). For the wallet/on-chain addition, a
+headless-Chromium script was run locally against Anvil during development and passed 10
+scenario groups, but that script is not committed and there is no CI browser suite. No
+Sepolia or mainnet transaction was broadcast; saying so is part of honest scope.
 
 ### E. Demo and frontend
 
 **Q46. Is the browser demo actually interacting with the blockchain?**
-No. It is a static simulation that mirrors the contract's rules with simulated ETH and
-USDC balances stored in `localStorage`. There is no wallet, no RPC call and no
-transaction. The Solidity contract is what is verified by Foundry, and connecting the
-UI to a wallet is future work.
+It depends on the mode, and the interface says which one is active. By default it is a
+static **simulation** with simulated ETH/USDC balances in `localStorage`: no wallet, no
+RPC call, no transaction. After **Connect wallet** on a network with a deployed
+contract (Anvil Localhost is preconfigured), **on-chain mode** reads campaigns from the
+contract and sends real signed transactions — ETH `pledge` with `value`, ERC-20
+`approve` then `pledge`, `launch`, `unpledge`, `claim`, `refund`, `cancel`. We verified
+that mode on a local Anvil chain only; the contract itself is what the 65 Foundry tests
+verify.
 
-**Q47. What happens in the demo when I pledge?**
-`confirmPledge` validates the amount (finite, > 0, ≤ the selected demo wallet's balance
-for that asset), then reduces the wallet balance, adds the same amount to the
-campaign's `pledged` total, increases the backer count only on your first pledge to
-that campaign, records the pledge in `state.pledges[id]`, persists the state to
-`localStorage` and re-renders the statistics, cards and wallet. That mirrors
-`pledge`'s credit to both the campaign total and the per-backer ledger, and its
-`Pledged` event; the browser shows a toast instead of an event log.
+**Q47. What happens when I pledge in each mode?**
+In **simulation mode**, `confirmPledge` validates the amount (finite, > 0, ≤ the
+selected demo wallet's balance for that asset), then reduces the wallet balance, adds
+the same amount to the campaign's `pledged` total, increases the backer count only on
+your first pledge to that campaign, records the pledge in `state.pledges[id]`, persists
+the state to `localStorage` and re-renders the statistics, cards and wallet. In
+**on-chain mode**, `confirmOnchainPledge` reads the wallet's ETH balance or the token's
+`balanceOf` and `allowance(owner, platform)`, parses the amount with `BigInt`
+(`Chain.parseUnits`, exact decimals), rejects zero or more-than-balance amounts inline,
+then sends the transaction: for ETH, `pledge(id, amount)` with `value = amount`; for an
+ERC-20, an `approve(platform, amount)` first when the allowance is too low (resetting a
+smaller non-zero allowance to zero first for USDT-style tokens), then `pledge(id, amount)`.
+After the receipt it reloads `campaign.pledged` and `pledgedAmount(id, wallet)` from the
+chain — the numbers on screen are the chain's, not localStorage's.
 
 **Q48. What is the difference between `funded` and `failed` in the demo?**
 They are derived after the deadline (`now > endAt`): `funded` if `pledged ≥ goal`
@@ -1419,30 +1553,38 @@ They are derived after the deadline (`now > endAt`): `funded` if `pledged ≥ go
 disabled "Campaign ended"). This matches the contract's `pledged ≥ goal` condition for
 claim versus refund.
 
-**Q49. How would you connect the demo to the real contract?**
-Replace the simulated actions with a wallet provider: detect an EIP-1193 provider
-(e.g. MetaMask), request accounts, instantiate the contract with its address and ABI
-(ethers or viem), and for each action send a transaction — for ETH `pledge`, send
-`value = amount`; for ERC-20, ensure the user has approved the platform and then call
-`pledge`; `unpledge`, `claim`, `refund` and `launch` map one-to-one. Read state from
-`campaigns`/`pledgedAmount` or index `CampaignLaunched`/`Pledged` events for
-discovery. Balances and confirmation states should come from the chain; the
-simulated `state` and `localStorage` would be removed. That is the first future-scope
-item.
+**Q49. How did you connect the dApp to the real contract?**
+`docs/wallet.js` discovers injected wallets through EIP-6963 announcements and falls
+back to `window.ethereum`, then requests accounts with `eth_requestAccounts` and reads
+`eth_chainId`. `docs/chain.js` encodes the calls directly (no ethers/viem dependency):
+it implements the selectors and ABI encoding/decoding for `launch`, `pledge`,
+`unpledge`, `claim`, `refund`, `cancel`, the getters, `approve`, `balanceOf` and
+`allowance`. Each action estimates gas with `eth_estimateGas`, sends
+`eth_sendTransaction` through the wallet, and polls `eth_getTransactionReceipt` before
+reloading state from the contract. The contract address comes from `?contract=`, the
+address saved in the wallet dialog, or `config.js` per chain. Only display metadata
+(title, story, category, icon) stays in `localStorage`, because the contract does not
+store it.
 
-**Q50. Why does the demo only have ETH, USDC and no cancel or claim button?**
-It is a presentation-focused client for a short walkthrough: two assets, a fixed set of
-durations and a small set of flows let every screen be shown quickly. The contract
-supports any ERC-20, arbitrary valid start/end times within the 90-day limit, creator
-`cancel`, and creator `claim`; those are not exposed as demo controls so the demo flow
-stays concise. The demo-vs-contract table in the notes and report explains this; a
-wallet-connected client would expose `cancel`, `claim` and any token.
+**Q50. Why does simulation mode only have ETH, USDC and no cancel or claim button?**
+Simulation mode is a presentation-focused client for a short zero-setup walkthrough:
+two assets, a fixed set of durations, and a small set of flows let every screen be shown
+quickly. All of those contract features are exposed in **on-chain mode**: ETH, listed
+tokens, or any pasted ERC-20 address; 7/14/30/60/90-day durations; creator `claim` after
+a funded deadline; creator `cancel` before start; and `refund` after a missed deadline.
+The simulation-vs-contract table in Section 8.5 and the report explain the difference.
 
-**Q51. How does the demo keep the state between page reloads, and how do you reset it?**
-It stores a JSON object under the `localStorage` key `fundchain-demo-v1` after every
-mutation and loads it on start; if it is missing or invalid, a fresh seeded state is
-created. "Reset demo" in the footer removes the key, re-seeds the six campaigns,
-disconnects the demo wallet and clears dialogs and filters.
+**Q51. How does the dApp keep state between reloads, and how do you reset it?**
+Simulation mode stores a JSON object under `localStorage["fundchain-demo-v1"]` after
+every mutation and loads it on start; if missing or invalid, a fresh seeded state is
+created. "Reset demo" removes the key, re-seeds the six campaigns, disconnects the demo
+wallet and clears dialogs and filters. On-chain mode does not store campaigns or
+pledges locally — it reloads them from the contract on every visit and after every
+transaction. It remembers only the provider key (`fundchain-wallet-auto-v1`) for silent
+reconnect via `eth_accounts`, the optional contract address per chain
+(`fundchain-contract-<chainId>`), and the campaign display metadata
+(`fundchain-onchain-meta-v1`). **Disconnect** clears the auto-reconnect key and restores
+the parked simulation state.
 
 **Q52. What did you change in the UI redesign, and why?**
 The previous UI was replaced with a paper-and-ink editorial system: warm off-white
@@ -1453,45 +1595,60 @@ the dialogs were made keyboard-accessible (focus trap, Escape to close, focus re
 announced errors). The README screenshots and report Figures 6.3–6.7 show the result.
 
 **Q53. How do you get the refund button in the demo?**
-A refund is offered only for a `failed` campaign you have pledged to. Since the seeded
-failed campaign has already ended, you can simulate the deadline passing for a live
-campaign you backed by setting its `endAt` to the past in the `localStorage` object
-(DevTools) and reloading — the same role `vm.warp` plays in the tests. In a real
-deployment time passes on-chain and `refund()` enforces `now > endAt` and `pledged <
-goal`. (This is a demo-only technique; the contract cannot be time-travelled.)
+A refund is offered only for a `failed` campaign you have pledged to. In simulation
+mode, since the seeded failed campaign has already ended, you can simulate the deadline
+passing for a live campaign you backed by setting its `endAt` to the past in the
+`localStorage` object (DevTools) and reloading — the same role `vm.warp` plays in the
+tests. In on-chain mode, a wallet that pledged to a missed or canceled campaign sees
+**Claim refund on-chain** in the detail dialog; for a local demonstration, fast-forward
+Anvil time with `cast rpc evm_increaseTime <seconds>` followed by `cast rpc evm_mine`
+and refresh the page. The contract enforces `block.timestamp > endAt` and `pledged <
+goal`; the host clock is never trusted for status.
 
 ### F. Scope, limitations and future work
 
 **Q54. What are the limitations of the current project?**
-Hosted demo is simulated (no wallet/RPC); the contract has not been audited; the owner
-is a single account and can change fee/recipient within limits at any time; non-standard
-tokens (fee-on-transfer, rebasing, blacklisting) are not supported; a creator or fee
-recipient that cannot receive ETH can block their own payout; ERC-20 tokens sent
-directly to the contract are not credited; discovery needs an off-chain indexer; no
-cancel/claim controls in the demo. All are listed in the report scope/trust sections.
+The on-chain wallet flow was verified only on local Anvil, not Sepolia or mainnet; the
+Sepolia entry in `config.js` is an empty placeholder. Campaign titles, stories,
+categories and icons are stored in the browser, not on-chain, so another browser shows
+"Campaign #id" with the on-chain amounts; backer counts are not tracked on-chain.
+Simulation mode remains the zero-setup default and has no cancel/claim controls. The
+contract has not been audited; the owner is a single account and can change fee/recipient
+within limits at any time; non-standard tokens (fee-on-transfer, rebasing, blacklisting)
+are not supported; a creator or fee recipient that cannot receive ETH can block their
+own payout; ERC-20 tokens sent directly to the contract are not credited; discovery
+needs an off-chain indexer. All are listed in the report scope/trust sections.
 
 **Q55. What is your future scope?**
-(1) Wallet integration (MetaMask/wagmi) and testnet deployment with verification;
-(2) event indexing/subgraph and notifications; (3) production hardening: independent
-audit, multisig + timelock owner, explicit handling of fee-on-transfer tokens and
-pull-style fee payout; (4) milestone/tranche funding released by backer approval;
-(5) mobile PWA with account abstraction and gasless onboarding. The slide lists exactly
-these five.
+(1) Testnet/mainnet launch: deploy to Sepolia, verify on Etherscan and put the address in
+`config.js` (the wallet connection itself is already implemented); (2) event
+indexing/subgraph and notifications, which would also allow campaign metadata and
+backer counts to live off-chain but shared across users; (3) production hardening:
+independent audit, multisig + timelock owner, explicit handling of fee-on-transfer
+tokens and pull-style fee payout; (4) milestone/tranche funding released by backer
+approval; (5) mobile PWA with account abstraction and gasless onboarding. The deck's
+Slide 6 still lists "Wallet & testnet launch" as future scope; if presenting the deck
+unchanged, say the wallet part is now done and tested on local Anvil, and what remains
+is the Sepolia deployment and verification.
 
 **Q56. What did you personally learn?**
 Answer genuinely and specifically, e.g.: how to turn a business rule into exact
 preconditions and boundary comparisons; why CEI and pull payments matter; how to test
 adversarially with a real reentrancy attacker and fuzz properties; how to keep a
-demonstration honest about what is simulated; and how to document a project to a
-prescribed format. Avoid generic phrases such as "I learnt blockchain".
+demonstration honest about what is simulated and what is on-chain; how to debug a
+wallet flow against a local chain (approve vs allowance, chain timestamp vs browser
+clock); and how to document a project to a prescribed format. Avoid generic phrases
+such as "I learnt blockchain".
 
 **Q57. Why should this project receive innovation marks?**
 Because it implements a complete trust-minimised escrow lifecycle (not a static front
 end or a mock) with a fee-capped, rule-based settlement, a pull-payment refund that
 eliminates the need for loops and admin control, a real reentrancy test, fuzz
-properties, measured gas and a live dependency-free demo. The innovation is in the
-combination of bounded admin, complete lifecycle and verifiable evidence, plus a
-consistent paper-and-ink interface.
+properties, measured gas and a dependency-free dApp whose zero-setup simulation and
+real wallet-connected ETH/ERC-20 mode share one interface. The innovation is in the
+combination of bounded admin, complete lifecycle, verifiable evidence, and a frontend
+that goes from simulated walkthrough to signed transactions without a framework or
+build step.
 
 **Q58. How do you know nobody else's work was copied?**
 The contract, tests, deployment script, demo and documentation in the repository are
@@ -1512,8 +1669,9 @@ a backup; formal attire; college ID if required.
 
 - [ ] Laptop charged + charger + HDMI/USB-C adapter (test the projector once before the session).
 - [ ] PPT open in presenter view; clicker works; check the projector aspect ratio (deck is 16:9).
-- [ ] Browser tabs: hosted demo (reset), GitHub repo, local demo (`http://127.0.0.1:8787`) as fallback, terminal with the repository.
+- [ ] Browser tabs: hosted demo (reset, simulation mode), GitHub repo, local demo (`http://127.0.0.1:8787`) as fallback, terminal with the repository.
 - [ ] Network: phone hotspot ready as backup if venue Wi-Fi fails; if no network, the local demo and local repo work offline (the repo README and contract are local).
+- [ ] Optional on-chain segment only: `anvil` running on 127.0.0.1:8545, contract deployed, wallet on chain 31337 with an Anvil funded account imported, dApp served locally and already reset to simulation mode before the talk.
 - [ ] Terminal: `export PATH="$HOME/.foundry/bin:$PATH"`, `forge test` run once so the key result is in scrollback; font size large enough for the projector.
 - [ ] Notifications muted, desktop clean, only the needed windows open.
 - [ ] Demo reset right before the session; close the DevTools console used for the refund trick.
@@ -1528,6 +1686,10 @@ a backup; formal attire; college ID if required.
 - During the demo narrate the contract mapping (Section 4.2 table).
 - If a demo step misbehaves: click Reset and continue, or switch to the local fallback,
   or use the screenshots and say so calmly. Never claim simulated activity is on-chain.
+- If the optional on-chain segment fails (wallet locked, wrong chain, Anvil not running):
+  click **Disconnect** in the wallet dialog, which restores simulation mode instantly,
+  and continue with the standard walkthrough. Do not debug the wallet for more than a
+  few seconds in front of the examiner.
 - In the viva, if a question is about something not implemented, say "not implemented;
   here is the limitation and what we would add" — honesty scores better than bluffing.
 - Every member should be ready to answer from Section 10; route a question to the
@@ -1546,7 +1708,8 @@ a backup; formal attire; college ID if required.
 - **Fee:** `fee = pledged × platformFeeBps / 10,000` at claim time; creator gets `pledged − fee`; paid only if non-zero.
 - **Security:** CEI on all outgoing transfers; `nonReentrant` on pledge, unpledge, claim, refund; `SafeERC20`; ETH paid by low-level `call` + success check (`TransferFailed`); `receive`/`fallback` revert (`DirectEthTransferNotAllowed`); `onlyOwner` only for fee/recipient; no `tx.origin`; 0.8 checked math; `unchecked` only in unpledge after balance check.
 - **Numbers:** **65 tests** = Launch 10 + Cancel 4 + Pledge 13 + Unpledge 7 + Claim 9 + Refund 8 + Security/admin 10 + Fuzz 4 · 0 failed · fuzz 256 runs locally, 1,000 in CI · deployed size **5,893 bytes** of 24,576 (headroom 18,683) · deployment **1,273,083 gas** · launch avg 124,204 / pledge avg 88,507 / claim avg 57,980 / refund avg 58,975 gas.
-- **Demo:** `localStorage` key `fundchain-demo-v1`; 6 seeded campaigns; ETH + USDC; two demo wallets (`0xA14c...9C42`: 10 ETH, 25,000 USDC; `0x7B02...31E8`: 2.5 ETH, 5,000 USDC); statuses `upcoming`/`live`/`funded`/`failed`; fixed durations 7/14/30/60/90 days; Reset in footer; deep links `?demo=launch|pledge|detail|wallet`; dialogs accessible (focus trap, Escape, role=dialog, inline alert errors); **simulated funds, no wallet/RPC**.
+- **Simulation mode (default):** `localStorage` key `fundchain-demo-v1`; 6 seeded campaigns; ETH + USDC; two demo wallets (`0xA14c...9C42`: 10 ETH, 25,000 USDC; `0x7B02...31E8`: 2.5 ETH, 5,000 USDC); statuses `upcoming`/`live`/`funded`/`failed`; fixed durations 7/14/30/60/90 days; Reset in footer; deep links `?demo=launch|pledge|detail|wallet`; dialogs accessible (focus trap, Escape, role=dialog, inline alert errors); **simulated funds, no wallet/RPC**.
+- **On-chain mode (Connect wallet):** EIP-6963 discovery + `window.ethereum` fallback; silent reconnect via `eth_accounts` using `fundchain-wallet-auto-v1`; contract order `?contract=` → wallet-dialog address saved per chain (`fundchain-contract-<chainId>`) → `config.js`; Anvil 31337 preconfigured contract `0x5FbDB2315678afecb367f032d93F642f64180aa3`, Sepolia 11155111 empty placeholder. Transactions: `launch`, `pledge` (ETH `value = amount`; ERC-20 reset/approve then pledge), `unpledge` (full wallet pledge while live), `claim` (creator, funded), `refund` (backer, missed), `cancel` (creator, before start). Metadata (`fundchain-onchain-meta-v1`) is browser-local; backer counts not stored on-chain (cards show "On-chain escrow"); status uses chain block time (`chainNow`); launch opens 20 s after latest block time. Verified on **local Anvil only** (10 scripted headless-Chromium groups, not committed); **not tested on Sepolia/mainnet**; contract unchanged (65 Foundry tests still apply).
 - **Differences to admit:** demo has no cancel or creator-claim button, only full withdrawal of the viewer's pledge, only ETH/USDC; contract allows any standard ERC-20, partial unpledge, cancel, claim; not audited; owner is single account; fee can change up to 5%; fee/creator contracts that reject ETH can block their own payout; token sent directly to the contract isn't credited.
-- **Future scope:** wallet + Sepolia + Etherscan · subgraph/indexing and notifications · audit + multisig/timelock + fee-on-transfer handling and pull fee payout · milestone/tranche funding · mobile PWA + account abstraction.
+- **Future scope:** Sepolia deployment + Etherscan verification (wallet connection already implemented) · subgraph/indexing and notifications (also enables shared metadata/backer counts) · audit + multisig/timelock + fee-on-transfer handling and pull fee payout · milestone/tranche funding · mobile PWA + account abstraction.
 - **Commands:** `forge test` (65 pass) · `FOUNDRY_PROFILE=ci forge test` · `forge test --gas-report` · `forge build --sizes` · `forge fmt --check` · `make demo` · `make install` · `make anvil` + `make deploy-dry` / `make deploy`.

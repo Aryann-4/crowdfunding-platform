@@ -22,8 +22,10 @@ The contract is written in Solidity `^0.8.24` and uses OpenZeppelin Contracts fo
 | **Launch a campaign** | **Campaign details** |
 | [![Launch campaign modal](docs/screenshots/launch.png)](https://aryann-4.github.io/crowdfunding-platform/?demo=launch) | [![Campaign details](docs/screenshots/detail.png)](https://aryann-4.github.io/crowdfunding-platform/?demo=detail) |
 
-> The hosted demo is an interactive UI with **simulated funds**. It demonstrates the
-> campaign, pledge, unpledge, launch, and refund flows enforced by the Solidity contract.
+> The hosted demo opens in **simulation mode** with browser-only ETH/USDC balances. Click
+> **Connect wallet** and use a browser wallet on a network with a deployed contract to
+> switch to **on-chain mode**, where ETH and any ERC-20 token in the wallet can be
+> pledged through the real contract. See [Wallet connection and on-chain mode](#wallet-connection-and-on-chain-mode).
 
 ## Repository Layout
 
@@ -37,10 +39,13 @@ crowdfunding-platform/
 │       └── MockERC20.sol             # Mintable ERC-20 used by tests
 ├── script/
 │   └── Deploy.s.sol                  # Environment-driven deployment script
-├── docs/                             # Static demo dApp (GitHub Pages)
+├── docs/                             # Static dApp (GitHub Pages)
 │   ├── index.html
 │   ├── styles.css
-│   ├── app.js
+│   ├── config.js                     # Supported networks, contract and token addresses
+│   ├── chain.js                      # Minimal ABI coder + JSON-RPC / transaction helpers
+│   ├── wallet.js                     # EIP-1193 / EIP-6963 wallet discovery and connection
+│   ├── app.js                        # Simulation UI + on-chain mode controllers
 │   ├── assets/
 │   │   ├── emoji/
 │   │   └── fonts/
@@ -139,10 +144,16 @@ The suite covers:
 
 ## Interactive Demo dApp
 
-The `docs/` folder contains a dependency-free static demo that mirrors the contract
-flows: browse campaigns, filter by status, pledge ETH/USDC, unpledge, launch a
-campaign, and claim a refund from a failed campaign. State is stored in
-`localStorage`, so the demo can be reset from the footer.
+The `docs/` folder contains a dependency-free static dApp with two modes:
+
+1. **Simulation mode** (default) — browse campaigns, filter by status, pledge ETH/USDC,
+   unpledge, launch a campaign, and claim a refund using simulated balances stored in
+   `localStorage`. No network calls, no wallet, no real funds. Reset it from the footer.
+2. **On-chain mode** — connect a real browser wallet, read campaigns from a deployed
+   `CrowdfundingPlatform` contract, and sign real transactions: launch ETH or ERC-20
+   campaigns, pledge native ETH, approve and pledge any ERC-20 token in the wallet,
+   unpledge while live, claim funds as the creator, cancel before start, and claim
+   refunds after a missed goal.
 
 Run it locally:
 
@@ -155,8 +166,105 @@ make demo
 It is deployed automatically from the repository's `docs/` folder via GitHub Pages:
 <https://aryann-4.github.io/crowdfunding-platform/>.
 
-The demo intentionally uses simulated balances. It does not sign transactions or
-connect to a deployed contract.
+### Wallet connection and on-chain mode
+
+**Wallets.** The dApp discovers injected wallets through EIP-6963 announcements
+(MetaMask, Rabby, Coinbase Wallet, Brave, etc.) and falls back to `window.ethereum`. All
+signing happens inside the wallet; the dApp never sees a private key. After a successful
+connection the provider key is remembered and the wallet reconnects silently on the next
+visit using `eth_accounts` (no prompt). **Disconnect** clears that key and forgets the
+session. Account and network changes emitted by the wallet are followed automatically.
+
+**Networks and contract address.** `docs/config.js` configures `Anvil Localhost` (chain
+ID `31337`) with the deterministic first-deployment address
+`0x5FbDB2315678afecb367f032d93F642f64180aa3`, and `Sepolia` (chain ID `11155111`) with an
+empty `contractAddress` placeholder. After connecting, the contract is resolved as:
+
+1. the `contract` query parameter (`.../?contract=0x...`),
+2. the address saved for that chain from the wallet dialog (**Use contract**),
+3. `contractAddress` in `docs/config.js` for that chain.
+
+If none exists, the wallet dialog explains that the network has no configured contract
+and stays in simulation until one is supplied. Switching chains uses
+`wallet_switchEthereumChain`, adding the network from `config.js` with
+`wallet_addEthereumChain` when the wallet does not know it yet.
+
+**Transactions.**
+
+| Action | Call | Notes |
+| --- | --- | --- |
+| Launch ETH / ERC-20 campaign | `launch(token, goal, startAt, endAt)` | ERC-20 address is validated on-chain; pick a token already used by a campaign, a configured token, or paste another token address. |
+| Pledge ETH | `pledge{value: amount}(id, amount)` | `msg.value` must equal `amount`. |
+| Pledge ERC-20 | `approve(platform, amount)` then `pledge(id, amount)` | The dApp reads `allowance` and only asks for approval when it is insufficient. A non-zero allowance below the amount is first reset to zero (USDT-style tokens), then approved for the exact amount. |
+| Withdraw while live | `unpledge(id, amount)` | Withdraws the wallet's full remaining pledge for that campaign. |
+| Creator claims | `claim(id)` | Only offered to the connected creator after the deadline when the goal is met. |
+| Creator cancels | `cancel(id)` | Only offered before `startAt`. |
+| Backer refund | `refund(id)` | Only offered after the deadline/cancellation when the goal is missed. |
+
+Reverts are decoded from the contract's custom errors into readable messages. Gas is
+estimated before the wallet prompt, so a transaction that would revert is explained
+without opening the wallet. Campaign statuses use the **chain's** latest block timestamp,
+not the computer's clock, so they agree with `block.timestamp`.
+
+**ERC-20 tokens.** Any standard ERC-20 held by the connected wallet is accepted. For
+tokens with 6 or 18 decimals the amount input is parsed exactly with `BigInt` (no float
+rounding, excess decimal places rejected). `symbol()` as a string or `bytes32` and
+`decimals()` are read from the token contract. The stat card counts `USDC`, `USDT`, `DAI`
+and `TUSD` as stablecoins; other symbols display as `<amount> <SYMBOL>`.
+
+**What the contract does not store.** `launch` records only the creator, token, goal,
+timestamps, and flags — there is no title, category, or story field. The dApp therefore
+keeps campaign titles, stories, categories, and icons in `localStorage`
+(`fundchain-onchain-meta-v1`) keyed by chain ID, contract, and campaign ID. On a browser
+that did not create the campaign, the card falls back to `Campaign #<id>` with the
+on-chain goal, token, amounts, and status. The contract also does not track a backer
+count, so on-chain cards show “On-chain escrow” instead of a number. Treat the metadata
+as a UI convenience, not as on-chain data.
+
+**Launch timing.** A new on-chain campaign starts `20` seconds after the chain's latest
+block timestamp (`LAUNCH_START_BUFFER_SECONDS` in `docs/app.js`) so the `startAt >=
+block.timestamp` check passes when the launch transaction is mined. It shows as
+*Upcoming* for those few seconds, then becomes *Live* automatically.
+
+#### Try on-chain mode locally
+
+```bash
+# Terminal 1 — local chain (chain ID 31337, http://127.0.0.1:8545)
+make anvil
+
+# Terminal 2 — deploy from Anvil account #0 (nonce 0 → 0x5FbD...0aa3)
+cp .env.example .env
+# set PRIVATE_KEY=0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
+# and RPC_URL=http://127.0.0.1:8545
+make deploy
+
+# Optional — deploy an ERC-20 to test token pledges
+forge create test/mocks/MockERC20.sol:MockERC20 \
+  --rpc-url http://127.0.0.1:8545 --private-key "$PRIVATE_KEY" --broadcast \
+  --constructor-args "Test USD" "TUSD" 6
+# mint yourself some: cast send <token> "mint(address,uint256)" <your-address> 1000000000 ...
+
+# Terminal 3 — serve the dApp
+make demo
+```
+
+Open <http://127.0.0.1:8787/>, click **Connect wallet**, and approve the connection in
+MetaMask (or another injected wallet) on the Anvil network. For Anvil, import an Anvil
+test account into the wallet or connect the wallet's own funded account and deploy using
+that account, then paste the resulting contract address under **On-chain contract**.
+With an ERC-20 campaign, pick **Other ERC-20 token…** in the launch dialog and paste the
+token address; pledging from an account that holds the token triggers the approve step
+first.
+
+For Sepolia, deploy with `make deploy`, put the address in `docs/config.js` (or open
+`.../?contract=0xYourAddress`), and fund the wallet with Sepolia ETH. The public RPC in
+`config.js` is used only when adding Sepolia to a wallet; reads and writes always go
+through the wallet's own RPC connection.
+
+> Note: the on-chain flow is exercised end to end against a local Anvil node
+> (wallet connect, ETH + ERC-20 launch/pledge/approve, account switch, unpledge,
+> cancel, refund, creator claim, disconnect, and simulation fallback). It has not been
+> broadcast to Ethereum mainnet.
 
 ## Architecture
 

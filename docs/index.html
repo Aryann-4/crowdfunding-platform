@@ -14,7 +14,7 @@
   <title>FundChain — Decentralized Crowdfunding</title>
   <link rel="preload" href="assets/fonts/instrument-serif-regular.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="assets/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=20261221" />
 </head>
 <body>
   <a class="skip-link" href="#campaigns">Skip to campaigns</a>
@@ -39,7 +39,7 @@
       </nav>
 
       <div class="nav-actions">
-        <span class="demo-pill"><span class="demo-dot"></span> Demo network</span>
+        <span class="demo-pill" id="networkPill"><span class="demo-dot"></span> <span id="networkPillLabel">Demo network</span></span>
         <button class="btn btn--outline wallet-btn" id="walletBtn" type="button">
           <span class="wallet-icon" aria-hidden="true"></span>
           <span id="walletLabel">Connect wallet</span>
@@ -49,6 +49,10 @@
   </header>
 
   <main id="top">
+    <div class="mode-banner" id="modeBanner" hidden>
+      <span class="mode-banner__dot" aria-hidden="true"></span>
+      <span id="modeText"></span>
+    </div>
     <section class="hero">
       <div class="hero-copy">
         <p class="eyebrow"><span class="eyebrow-mark" aria-hidden="true"></span> On-chain crowdfunding for real-world ideas</p>
@@ -81,24 +85,24 @@
       </div>
 
       <div class="hero-visual">
-        <article class="featured-card" aria-label="Featured campaign: Solar micro-grids for Kibera">
+        <article class="featured-card" id="featuredCard" aria-label="Featured campaign: Solar micro-grids for Kibera">
           <div class="featured-art">
-            <span class="status-badge status-badge--live"><span class="status-dot"></span> Live now</span>
-            <span class="art-category">Climate · ETH</span>
-            <img class="featured-art__icon" src="assets/emoji/sun.svg" alt="" />
+            <span class="status-badge status-badge--live" id="featuredStatus"><span class="status-dot"></span> Live now</span>
+            <span class="art-category" id="featuredCategory">Climate · ETH</span>
+            <img class="featured-art__icon" id="featuredIcon" src="assets/emoji/sun.svg" alt="" />
           </div>
           <div class="featured-body">
-            <p class="featured-label">Featured campaign</p>
-            <h2>Solar micro-grids for Kibera</h2>
-            <p class="featured-story">Clean, community-owned power for 240 homes and 12 local businesses.</p>
+            <p class="featured-label" id="featuredLabel">Featured campaign</p>
+            <h2 id="featuredTitle">Solar micro-grids for Kibera</h2>
+            <p class="featured-story" id="featuredStory">Clean, community-owned power for 240 homes and 12 local businesses.</p>
             <div class="progress-meta">
-              <span><strong>31.4 ETH</strong> raised of 45 ETH</span>
-              <span>70%</span>
+              <span><strong id="featuredRaised">31.4 ETH</strong> raised of <span id="featuredGoal">45 ETH</span></span>
+              <span id="featuredPercent">70%</span>
             </div>
-            <div class="progress"><span style="width:70%"></span></div>
+            <div class="progress"><span id="featuredBar" style="width:70%"></span></div>
             <div class="featured-footer">
-              <span>184 backers</span>
-              <span>9 days left</span>
+              <span id="featuredBackers">184 backers</span>
+              <span id="featuredDeadline">9 days left</span>
             </div>
           </div>
         </article>
@@ -119,14 +123,14 @@
     <section class="stats" aria-label="Platform statistics">
       <div class="stats-inner">
         <div class="stat-card">
-          <span class="stat-label">Pledged in ETH</span>
-          <strong class="stat-value">Ξ <span id="statEth">—</span></strong>
-          <span class="stat-note">Across all demo campaigns</span>
+          <span class="stat-label" id="statEthLabel">Pledged in ETH</span>
+          <strong class="stat-value"><span id="statEthPrefix">Ξ</span> <span id="statEth">—</span></strong>
+          <span class="stat-note" id="statEthNote">Across all demo campaigns</span>
         </div>
         <div class="stat-card">
-          <span class="stat-label">Pledged in USDC</span>
-          <strong class="stat-value">$<span id="statUsdc">—</span></strong>
-          <span class="stat-note">Stablecoin-funded projects</span>
+          <span class="stat-label" id="statUsdcLabel">Pledged in USDC</span>
+          <strong class="stat-value"><span id="statUsdcPrefix">$</span><span id="statUsdc">—</span></strong>
+          <span class="stat-note" id="statUsdcNote">Stablecoin-funded projects</span>
         </div>
         <div class="stat-card">
           <span class="stat-label">Live campaigns</span>
@@ -134,9 +138,9 @@
           <span class="stat-note">Open for contributions</span>
         </div>
         <div class="stat-card">
-          <span class="stat-label">Total backers</span>
+          <span class="stat-label" id="statBackersLabel">Total backers</span>
           <strong class="stat-value" id="statBackers">—</strong>
-          <span class="stat-note">Simulated demo participants</span>
+          <span class="stat-note" id="statBackersNote">Simulated demo participants</span>
         </div>
       </div>
     </section>
@@ -193,7 +197,11 @@
       <div class="faq-grid">
         <details open>
           <summary>Is the demo using real funds?</summary>
-          <p>No. This demo runs entirely in your browser with simulated ETH and USDC balances. The underlying Solidity contracts and 65-test suite live in this repository.</p>
+          <p>Only when you connect a real wallet on a network with a deployed FundChain contract. Without a configured contract the page runs in simulation mode with browser-only ETH and USDC balances. The Solidity contract and its 65-test suite live in this repository.</p>
+        </details>
+        <details>
+          <summary>Can I use my own wallet and tokens?</summary>
+          <p>Yes. Connect an EIP-1193 browser wallet such as MetaMask on a supported network. Launch a campaign with native ETH or with any standard ERC-20 token by entering its contract address, then pledge to it; for ERC-20 pledges the dApp asks you to approve the token before the pledge transaction.</p>
         </details>
         <details>
           <summary>What happens if a campaign misses its goal?</summary>
@@ -255,25 +263,64 @@
   <!-- Wallet modal -->
   <div class="modal" id="walletModal" aria-hidden="true">
     <div class="modal-backdrop" data-close></div>
-    <div class="modal-card modal-card--small" role="dialog" aria-modal="true" aria-labelledby="walletTitle">
+    <div class="modal-card modal-card--wallet" role="dialog" aria-modal="true" aria-labelledby="walletTitle">
       <button class="modal-close" data-close aria-label="Close wallet dialog" type="button">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
       </button>
       <div class="modal-icon"><img class="emoji-img" src="assets/emoji/purse.svg" alt="" /></div>
-      <p class="modal-kicker">Demo wallet</p>
-      <h3 id="walletTitle">Connect an account</h3>
-      <p class="modal-sub">Choose a simulated account to try the full flow. No real wallet or funds are involved.</p>
-      <button class="wallet-option" data-wallet="0xA14c...9C42" type="button">
-        <span class="wallet-avatar" style="--a:#dbe5df">A</span>
-        <span><strong>Demo account</strong><small>10.00 ETH · 25,000 USDC</small></span>
-        <span class="wallet-option__cta">Connect</span>
-      </button>
-      <button class="wallet-option" data-wallet="0x7B02...31E8" type="button">
-        <span class="wallet-avatar" style="--a:#e9e2d3">B</span>
-        <span><strong>Second account</strong><small>2.50 ETH · 5,000 USDC</small></span>
-        <span class="wallet-option__cta">Connect</span>
-      </button>
-      <p class="microcopy">This is a UI demo. On-chain mode requires a deployed contract and a real wallet.</p>
+      <p class="modal-kicker">Wallet</p>
+      <h3 id="walletTitle">Connect a wallet</h3>
+      <p class="modal-sub">Connect a browser wallet to pledge ETH or any ERC-20 token on-chain, or pick a simulated account to explore the demo.</p>
+
+      <section class="wallet-section" aria-labelledby="realWalletHeading">
+        <h4 id="realWalletHeading">Browser wallets</h4>
+        <div class="wallet-provider-list" id="walletProviders"></div>
+        <p class="wallet-empty" id="walletNoProvider" hidden>No browser wallet detected. Install <a href="https://metamask.io/download/" target="_blank" rel="noreferrer">MetaMask</a> or another EIP-1193 wallet, then reload the page.</p>
+        <p class="field-error" id="walletError" role="alert"></p>
+        <div class="wallet-connected" id="walletConnectedBox" hidden>
+          <div class="wallet-connected__head">
+            <span class="wallet-connected__dot" aria-hidden="true"></span>
+            <div class="wallet-connected__id">
+              <strong id="walletConnectedAddress">0x…</strong>
+              <small id="walletConnectedNetwork">Network</small>
+            </div>
+            <span class="wallet-connected__balance" id="walletConnectedBalance">—</span>
+          </div>
+          <div class="wallet-connected__actions">
+            <button class="btn btn--outline btn--small" id="walletRefresh" type="button">Refresh balance</button>
+            <button class="btn btn--outline btn--small" id="walletDisconnect" type="button">Disconnect</button>
+          </div>
+          <div class="wallet-network-row" id="walletNetworkActions"></div>
+        </div>
+      </section>
+
+      <section class="wallet-section" aria-labelledby="contractHeading">
+        <h4 id="contractHeading">On-chain contract</h4>
+        <label class="field-label" for="contractInput">CrowdfundingPlatform address <span id="contractChainLabel"></span></label>
+        <div class="contract-row">
+          <input id="contractInput" type="text" spellcheck="false" autocomplete="off" placeholder="0x…" aria-describedby="contractHint contractError" />
+          <button class="btn btn--primary btn--small" id="contractSave" type="button">Use contract</button>
+        </div>
+        <p class="field-hint" id="contractHint"></p>
+        <p class="field-error" id="contractError" role="alert"></p>
+      </section>
+
+      <section class="wallet-section" aria-labelledby="demoWalletHeading">
+        <h4 id="demoWalletHeading">Simulation accounts <span class="wallet-section__tag">No real funds</span></h4>
+        <div class="wallet-demo-list">
+          <button class="wallet-option" data-wallet="0xA14c...9C42" type="button">
+            <span class="wallet-avatar" style="--a:#dbe5df">A</span>
+            <span><strong>Demo account</strong><small>10.00 ETH · 25,000 USDC</small></span>
+            <span class="wallet-option__cta">Connect</span>
+          </button>
+          <button class="wallet-option" data-wallet="0x7B02...31E8" type="button">
+            <span class="wallet-avatar" style="--a:#e9e2d3">B</span>
+            <span><strong>Second account</strong><small>2.50 ETH · 5,000 USDC</small></span>
+            <span class="wallet-option__cta">Connect</span>
+          </button>
+        </div>
+        <p class="microcopy">Simulation accounts use browser-only balances and never sign a transaction.</p>
+      </section>
     </div>
   </div>
 
@@ -298,12 +345,13 @@
         <span id="pledgeUnit">ETH</span>
       </div>
       <p class="field-error" id="pledgeError" role="alert"></p>
+      <p class="field-hint" id="pledgeAllowance" hidden></p>
       <div class="quick-amounts" id="quickAmounts"></div>
       <div class="modal-actions">
         <button class="btn btn--outline" data-close type="button">Cancel</button>
         <button class="btn btn--primary" id="confirmPledge" type="button">Pledge now</button>
       </div>
-      <p class="microcopy">Demo only — no transaction will be signed. In the contract, funds are held in escrow and refundable if the goal is missed.</p>
+      <p class="microcopy" id="pledgeNote">Simulation only — no transaction will be signed. In the contract, funds are held in escrow and refundable if the goal is missed.</p>
     </div>
   </div>
 
@@ -316,7 +364,7 @@
       </button>
       <p class="modal-kicker">New campaign</p>
       <h3 id="launchTitle">Launch your idea</h3>
-      <p class="modal-sub">Set your funding target and timeline. Your campaign goes live immediately in this demo.</p>
+      <p class="modal-sub" id="launchSub">Set your funding target and timeline. Your campaign goes live immediately in this demo.</p>
       <form id="launchForm">
         <div class="form-grid">
           <label class="field field--full">
@@ -341,6 +389,11 @@
               <option value="USDC">USDC</option>
             </select>
           </label>
+          <label class="field field--full" id="launchTokenAddressField" hidden>
+            <span class="field-label">ERC-20 token address</span>
+            <input id="launchTokenAddress" type="text" spellcheck="false" autocomplete="off" placeholder="0x…" aria-describedby="launchError launchTokenHint" />
+            <span class="field-hint" id="launchTokenHint">Paste any deployed ERC-20 token on this network. You will approve the contract to pull tokens when you pledge.</span>
+          </label>
           <label class="field">
             <span class="field-label">Funding goal</span>
             <input id="launchGoal" type="number" required min="1" step="0.01" placeholder="25" aria-describedby="launchError" />
@@ -361,7 +414,7 @@
           </label>
         </div>
         <p class="field-error" id="launchError" role="alert"></p>
-        <p class="fee-note"><span class="info-dot" aria-hidden="true">i</span> A 2.5% platform fee applies only to successfully funded campaigns.</p>
+        <p class="fee-note" id="launchFeeNote"><span class="info-dot" aria-hidden="true">i</span> A 2.5% platform fee applies only to successfully funded campaigns.</p>
         <div class="modal-actions">
           <button class="btn btn--outline" data-close type="button">Cancel</button>
           <button class="btn btn--primary" type="submit">Publish campaign <span class="arrow" aria-hidden="true">→</span></button>
@@ -398,6 +451,7 @@
         </div>
         <div class="detail-user-pledge" id="detailUserPledge"></div>
         <button class="detail-withdraw" id="detailWithdraw" type="button">Withdraw my pledge</button>
+        <button class="detail-withdraw detail-withdraw--danger" id="detailCancel" type="button">Cancel campaign (creator)</button>
         <div class="modal-actions">
           <button class="btn btn--outline" data-close type="button">Close</button>
           <button class="btn btn--primary" id="detailAction" type="button">Back this campaign</button>
@@ -406,6 +460,9 @@
     </div>
   </div>
 
-  <script src="app.js"></script>
+  <script src="config.js?v=20261221"></script>
+  <script src="chain.js?v=20261221"></script>
+  <script src="wallet.js?v=20261221"></script>
+  <script src="app.js?v=20261221"></script>
 </body>
 </html>
