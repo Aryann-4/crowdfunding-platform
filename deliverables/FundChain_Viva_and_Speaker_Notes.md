@@ -978,10 +978,11 @@ make demo                       # python3 -m http.server 8787 --directory docs
 On every push to any branch and every pull request, GitHub Actions on `ubuntu-latest`
 runs: checkout → install Foundry v1.9.0 (`foundry-rs/foundry-toolchain@v1`) →
 restore/save a cache for `lib` keyed by `foundry.toml` and `remappings.txt` → install
-the two pinned dependencies from source → `forge fmt --check` → `forge build --sizes`
-→ `FOUNDRY_PROFILE=ci forge test -vvv`. Pinned versions and the separate `ci` profile
-(1,000 fuzz runs per test) are the two details to mention: every green build is
-reproducible, and CI fuzzes more aggressively than the local default.
+the two pinned dependencies from source when they are missing (a restored cache is
+reused) → `forge fmt --check` → `forge build --sizes` → `FOUNDRY_PROFILE=ci forge test
+-vvv`. Pinned versions and the separate `ci` profile (1,000 fuzz runs per test) are the
+two details to mention: every green build is reproducible, and CI fuzzes more
+aggressively than the local default.
 
 ---
 
