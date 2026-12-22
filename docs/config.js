@@ -47,5 +47,19 @@ window.FUNDCHAIN_CONFIG = {
         // { symbol: "USDC", address: "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238", decimals: 6 },
       ],
     },
+    84532: {
+      name: "Base Sepolia",
+      shortName: "Base Sepolia",
+      rpcUrls: ["https://sepolia.base.org"],
+      explorerUrl: "https://sepolia.basescan.org",
+      nativeCurrency: { name: "Base Sepolia Ether", symbol: "ETH", decimals: 18 },
+      // Paste your Base Sepolia deployment address here (or use the wallet dialog).
+      // No contract is deployed at a default address on this chain.
+      contractAddress: "",
+      tokens: [
+        // Circle test USDC on Base Sepolia (verified symbol "USDC", 6 decimals).
+        // { symbol: "USDC", address: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", decimals: 6 },
+      ],
+    },
   },
 };

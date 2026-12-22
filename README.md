@@ -177,8 +177,11 @@ session. Account and network changes emitted by the wallet are followed automati
 
 **Networks and contract address.** `docs/config.js` configures `Anvil Localhost` (chain
 ID `31337`) with the deterministic first-deployment address
-`0x5FbDB2315678afecb367f032d93F642f64180aa3`, and `Sepolia` (chain ID `11155111`) with an
-empty `contractAddress` placeholder. After connecting, the contract is resolved as:
+`0x5FbDB2315678afecb367f032d93F642f64180aa3`, plus `Sepolia` (chain ID `11155111`) and
+`Base Sepolia` (chain ID `84532`) with empty `contractAddress` placeholders. No contract
+is deployed at a default address on either public testnet, so on those chains you must
+deploy FundChain and paste the resulting address. After connecting, the contract is
+resolved as:
 
 1. the `contract` query parameter (`.../?contract=0x...`),
 2. the address saved for that chain from the wallet dialog (**Use contract**),
@@ -256,15 +259,31 @@ With an ERC-20 campaign, pick **Other ERC-20 token…** in the launch dialog and
 token address; pledging from an account that holds the token triggers the approve step
 first.
 
-For Sepolia, deploy with `make deploy`, put the address in `docs/config.js` (or open
-`.../?contract=0xYourAddress`), and fund the wallet with Sepolia ETH. The public RPC in
-`config.js` is used only when adding Sepolia to a wallet; reads and writes always go
-through the wallet's own RPC connection.
+For a public testnet, deploy the contract with a funded account and then point the dApp
+at it. `Sepolia` (chain ID `11155111`, explorer `sepolia.etherscan.io`) and `Base Sepolia`
+(chain ID `84532`, explorer `sepolia.basescan.org`) are both listed in `docs/config.js`;
+a wallet connected to an unlisted chain shows “No FundChain contract is configured for
+Chain `<id>`” until you add that chain to `config.js` or supply an address.
+
+```bash
+# Sepolia example — for Base Sepolia use RPC_URL=https://sepolia.base.org
+export RPC_URL=https://ethereum-sepolia-rpc.publicnode.com
+export PRIVATE_KEY=0xYourFundedTestnetKey
+forge script script/Deploy.s.sol --rpc-url "$RPC_URL" --private-key "$PRIVATE_KEY" --broadcast
+```
+
+Put the printed address in `docs/config.js` under that chain (or paste it in the wallet
+dialog, or open `.../?contract=0xYourAddress`), and fund the wallet with testnet ETH.
+Base Sepolia also has test USDC at
+`0x036CbD53842c5426634e7929541eC2318f3dCF7e` (6 decimals); uncomment it under `tokens`
+in `config.js` if you want it offered in the launch form. The public RPC in `config.js`
+is used only when adding the network to a wallet; reads and writes always go through
+the wallet's own RPC connection.
 
 > Note: the on-chain flow is exercised end to end against a local Anvil node
 > (wallet connect, ETH + ERC-20 launch/pledge/approve, account switch, unpledge,
 > cancel, refund, creator claim, disconnect, and simulation fallback). It has not been
-> broadcast to Ethereum mainnet.
+> verified on Sepolia, Base Sepolia or Ethereum mainnet.
 
 ## Architecture
 
