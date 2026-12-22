@@ -15,8 +15,13 @@
 >
 > **Currency note (wallet update):** the dApp in `docs/` now opens in the original
 > simulation mode but can also connect a browser wallet and send real ETH / ERC-20
-> transactions to the deployed contract (verified on local Anvil; not yet on Sepolia or
-> mainnet). This document has been updated to match. The existing 6-slide deck still
+> transactions to the deployed contract. The contract is now deployed on Ethereum
+> Sepolia at `0x88e679d42190f06f184754051d709d0f2832c36D` (deployment tx
+> `0xdc839c083a093c4b17a1b1397a52d69f42957077cad5140f59f522ca46e8b6bb`), and the hosted
+> dApp points at it. The full UI transaction flow was verified end to end on local
+> Anvil only; loading the real Sepolia contract through the dApp was verified read-only.
+> Source-code verification on Etherscan is still pending an API key. This document has
+> been updated to match. The existing 6-slide deck still
 > says "simulated funds" on Slides 3–5 and lists "Wallet & testnet launch" as future
 > scope on Slide 6; the spoken scripts in Section 3 below phrase those lines so they
 > stay accurate when presenting that deck unchanged. The Solidity contract was not
@@ -80,11 +85,11 @@
 | Deployed bytecode | **5,893 bytes** (EIP-170 limit 24,576 bytes; headroom 18,683 bytes) |
 | Deployment cost | **1,273,083 gas** (measured with `forge test --gas-report`) |
 | Demo state (simulation mode) | `localStorage` key `fundchain-demo-v1`; 6 seeded campaigns; simulated ETH and USDC balances; two demo wallets. No network calls, no real funds |
-| On-chain mode | Connect an injected wallet (EIP-6963 discovery + `window.ethereum` fallback); contract resolved from `?contract=` → address saved in the wallet dialog → `docs/config.js` for that chain. Anvil Localhost (chain 31337) is preconfigured with `0x5FbDB2315678afecb367f032d93F642f64180aa3`; Sepolia (11155111) has an empty placeholder |
+| On-chain mode | Connect an injected wallet (EIP-6963 discovery + `window.ethereum` fallback); contract resolved from `?contract=` → address saved in the wallet dialog → `docs/config.js` for that chain. Anvil Localhost (chain 31337) is preconfigured with `0x5FbDB2315678afecb367f032d93F642f64180aa3`; Sepolia (11155111) is preconfigured with the live deployment `0x88e679d42190f06f184754051d709d0f2832c36D`; Base Sepolia (84532) has an empty placeholder |
 | On-chain transactions | `launch`, `pledge` (ETH with `value = amount`; ERC-20 after `approve` when allowance is insufficient), `unpledge`, `claim`, `refund`, `cancel` — all signed in the wallet |
 | On-chain metadata | Campaign titles/stories/categories/icons are browser-local (`localStorage` key `fundchain-onchain-meta-v1`); the contract stores no title, story or backer count |
 | Demo statuses | `upcoming`, `live`, `funded`, `failed`; "Missed" is the label shown for `failed` |
-| Live demo rule | Hosted demo opens in simulation mode (no wallet/RPC needed). On-chain mode makes real transactions on the connected network — verified against local Anvil only, not Sepolia/mainnet |
+| Live demo rule | Hosted demo opens in simulation mode (no wallet/RPC needed). On-chain mode makes real transactions on the connected network — full transaction flow verified against local Anvil only; the Sepolia deployment was loaded read-only through the dApp |
 
 **The one-sentence pitch:** FundChain moves crowdfunding escrow from a company account
 into a Solidity contract, so any creator can launch a campaign, backers can pledge and
@@ -285,13 +290,16 @@ maximum fee, ≤ 90 days per campaign), five future-scope items, thank-you line.
 > campaigns share one tested lifecycle.
 >
 > We are equally clear about what is **not** done. Wallet connection and on-chain ETH
-> and ERC-20 pledges work, but we have verified them only against a local Anvil chain —
-> not on Sepolia or mainnet — and campaign titles and stories are kept in browser
-> storage because the contract does not store them. The contract has not had an
-> independent audit, and the owner is a single account. That gives us five concrete next
-> steps:
+> and ERC-20 pledges work, and the contract is deployed on Ethereum Sepolia
+> (`0x88e679d42190f06f184754051d709d0f2832c36D`) with the hosted dApp pointing at it. The
+> full transaction flow, however, has been verified end to end only against a local
+> Anvil chain, not by sending transactions through the UI on Sepolia or mainnet; and
+> campaign titles and stories are kept in browser storage because the contract does not
+> store them. The contract has not had an independent audit, and the owner is a single
+> account. That gives us five concrete next steps:
 >
-> **One**, deploy to Sepolia, verify on Etherscan and put the address in `config.js`.
+> **One**, verify the Sepolia source on Etherscan (needs an Etherscan API key) and run
+> the full UI transaction flow on Sepolia.
 > **Two**, index events with a subgraph for discovery and notifications, so campaign
 > metadata and backer counts do not depend on one browser. **Three**, production
 > hardening: an independent audit, a multisig with a timelock as owner, and explicit
@@ -425,7 +433,9 @@ overfunding to 600 TUSD against a 500 goal, time-jump refund (exactly 3 ETH out)
 creator claim (600 TUSD out, fee included), backer-cannot-claim, validation errors,
 contract validation, disconnect → simulation restored, and the original demo-wallet
 pledge. That script lives outside the repository; there is no committed browser test
-suite. Sepolia and mainnet were not tested.
+suite. The real Sepolia deployment was loaded read-only through the dApp with a
+MetaMask-like provider (connected wallet, Sepolia banner, empty on-chain grid, no
+errors). No UI transaction was sent on Sepolia or mainnet.
 
 ### 4.3 Fallback if the browser or network fails
 
@@ -896,8 +906,10 @@ fuzz test instead of 256.
   (report Table 8.9) of the original simulation screens, not a committed automated
   browser test suite. For the wallet/on-chain addition, a headless-Chromium script was
   run against a local Anvil node during development (10 scenario groups, all passing);
-  that script is not part of the repository or CI. Do not claim a committed
-  Playwright/Selenium suite or any Sepolia/mainnet test coverage.
+  that script is not part of the repository or CI. The live Sepolia contract was also
+  loaded read-only in that script to confirm the dApp banner, wallet and empty grid
+  render. Do not claim a committed Playwright/Selenium suite or any Sepolia/mainnet UI
+  transaction test coverage.
 - No test was deleted or weakened to obtain a pass; there are 65 tests and all 65 pass.
 
 ---
@@ -1002,7 +1014,7 @@ The `docs/` folder is a dependency-free static dApp with **two modes** sharing o
 | --- | --- |
 | `docs/index.html` | Structure: header with wallet button and network pill, mode banner, hero, stats cards, campaign grid with status filters, footer Reset demo control, "how it works" and FAQ sections, and the four modal dialogs (wallet, launch, pledge, detail) with ARIA attributes (`role="dialog"`, `aria-modal`, `aria-labelledby`, `aria-hidden`). Loads `config.js`, `chain.js`, `wallet.js`, `app.js`. |
 | `docs/styles.css` | Paper-and-ink design system: warm off-white background, deep-green primary, dark ink text, serif display type, cards, responsive grid, modal, wallet and mode-banner styles. |
-| `docs/config.js` | `window.FUNDCHAIN_CONFIG`: supported networks, RPC URLs for `wallet_addEthereumChain`, explorer links, `contractAddress` per chain, optional token suggestions. Anvil Localhost (31337) points at `0x5FbDB2315678afecb367f032d93F642f64180aa3`; Sepolia (11155111) has an empty placeholder. |
+| `docs/config.js` | `window.FUNDCHAIN_CONFIG`: supported networks, RPC URLs for `wallet_addEthereumChain`, explorer links, `contractAddress` per chain, optional token suggestions. Anvil Localhost (31337) points at `0x5FbDB2315678afecb367f032d93F642f64180aa3`; Sepolia (11155111) points at the live deployment `0x88e679d42190f06f184754051d709d0f2832c36D`; Base Sepolia (84532) is an empty placeholder. |
 | `docs/chain.js` | `window.FundChainChain`: hand-written function selectors/ABI encoders/decoders (no ethers/viem), `parseUnits`/`formatUnits` using `BigInt`, JSON-RPC helpers, `getCampaignCount`/`getCampaign`/`getPledgedAmount`, token `symbol()`/`decimals()`/`balanceOf`/`allowance`, `getCode`, `sendTransaction` (estimate gas → `eth_sendTransaction` → wait for receipt) and decoding of the 18 custom errors into readable messages. |
 | `docs/wallet.js` | `window.FundChainWallet`: EIP-6963 provider discovery plus `window.ethereum` fallback, `connect` (`eth_requestAccounts` + `eth_chainId`), `switchChain` (`wallet_switchEthereumChain` with `wallet_addEthereumChain` fallback), account/chain/disconnect event subscriptions, `revoke`. |
 | `docs/app.js` | All state and logic: simulation functions plus the on-chain layer (`onchain` state, `loadOnchain`, `refreshChainClock`/`chainNow`, `tryAutoConnect`, `activateWalletSession`, `refreshSession`, `disconnectRealWallet`, `useContractFromInput`, `openOnchainPledge`/`confirmOnchainPledge`, `publishOnchainCampaign`, `unpledgeOnchain`, `refundOnchain`, `claimOnchain`, `cancelOnchainCampaign`, `sendOnchainTx`). |
@@ -1114,8 +1126,9 @@ function statusOf(campaign) {
 
 Simulation mode is therefore a **faithful walkthrough of the backer/creator journey and
 the status rules**, while on-chain mode exercises the real contract. Do not claim the
-simulation is connected to Ethereum, and do not claim on-chain mode was tested on
-Sepolia or mainnet — it was verified against local Anvil only.
+simulation is connected to Ethereum. The full on-chain mode transaction flow was
+verified against local Anvil only; on Sepolia the contract is deployed and loaded
+read-only by the dApp, but the UI transaction flow has not been exercised there.
 
 ### 8.6 Accessibility and UX points to mention
 
@@ -1165,9 +1178,10 @@ presenters; merge or split as needed.
 6. The evidence: 65 passing tests, four fuzz tests, 5,893 bytes, 1,273,083 deployment
    gas.
 7. The scope limits: the hosted demo's default mode is simulated; wallet connection and
-   on-chain ETH/ERC-20 pledges exist but were verified only on local Anvil (not Sepolia
-   or mainnet); the contract is not audited; campaign titles/stories are browser-local
-   metadata in on-chain mode.
+   on-chain ETH/ERC-20 pledges exist and the contract is deployed on Sepolia, but the
+   full UI transaction flow was verified only on local Anvil; Sepolia source verification
+   is pending an Etherscan API key; the contract is not audited; campaign titles/stories
+   are browser-local metadata in on-chain mode.
 
 **The 60-second codebase map every member should rehearse:**
 
@@ -1517,8 +1531,10 @@ The browser UI in the committed repository: the checks grouped into the 14 areas
 Table 8.9 are a manual acceptance walkthrough (dialogs, filters, validation,
 persistence, reset, deep links, keyboard and focus). For the wallet/on-chain addition, a
 headless-Chromium script was run locally against Anvil during development and passed 10
-scenario groups, but that script is not committed and there is no CI browser suite. No
-Sepolia or mainnet transaction was broadcast; saying so is part of honest scope.
+scenario groups, but that script is not committed and there is no CI browser suite. The
+contract creation transaction was broadcast on Sepolia (`0xdc839c08...e8b6bb`), but the
+UI transaction flow was not exercised on Sepolia or mainnet; saying so is part of honest
+scope.
 
 ### E. Demo and frontend
 
@@ -1609,8 +1625,10 @@ goal`; the host clock is never trusted for status.
 ### F. Scope, limitations and future work
 
 **Q54. What are the limitations of the current project?**
-The on-chain wallet flow was verified only on local Anvil, not Sepolia or mainnet; the
-Sepolia entry in `config.js` is an empty placeholder. Campaign titles, stories,
+The full on-chain wallet transaction flow was verified only on local Anvil; the contract
+is deployed on Sepolia (`0x88e679d42190f06f184754051d709d0f2832c36D`) and loaded read-only
+by the dApp, but source verification is pending an Etherscan API key and UI transactions
+were not tested on Sepolia or mainnet. Campaign titles, stories,
 categories and icons are stored in the browser, not on-chain, so another browser shows
 "Campaign #id" with the on-chain amounts; backer counts are not tracked on-chain.
 Simulation mode remains the zero-setup default and has no cancel/claim controls. The
@@ -1621,16 +1639,16 @@ own payout; ERC-20 tokens sent directly to the contract are not credited; discov
 needs an off-chain indexer. All are listed in the report scope/trust sections.
 
 **Q55. What is your future scope?**
-(1) Testnet/mainnet launch: deploy to Sepolia, verify on Etherscan and put the address in
-`config.js` (the wallet connection itself is already implemented); (2) event
-indexing/subgraph and notifications, which would also allow campaign metadata and
-backer counts to live off-chain but shared across users; (3) production hardening:
-independent audit, multisig + timelock owner, explicit handling of fee-on-transfer
-tokens and pull-style fee payout; (4) milestone/tranche funding released by backer
-approval; (5) mobile PWA with account abstraction and gasless onboarding. The deck's
-Slide 6 still lists "Wallet & testnet launch" as future scope; if presenting the deck
-unchanged, say the wallet part is now done and tested on local Anvil, and what remains
-is the Sepolia deployment and verification.
+(1) Verify the Sepolia source on Etherscan (needs an API key) and run the full UI
+transaction flow on Sepolia, then a mainnet launch; (2) event indexing/subgraph and
+notifications, which would also allow campaign metadata and backer counts to live
+off-chain but shared across users; (3) production hardening: independent audit, multisig
++ timelock owner, explicit handling of fee-on-transfer tokens and pull-style fee payout;
+(4) milestone/tranche funding released by backer approval; (5) mobile PWA with account
+abstraction and gasless onboarding. The deck's Slide 6 still lists "Wallet & testnet
+launch" as future scope; if presenting the deck unchanged, say the wallet part and
+Sepolia deployment are now done, and what remains is Sepolia Etherscan verification and
+end-to-end UI transaction testing on the testnet.
 
 **Q56. What did you personally learn?**
 Answer genuinely and specifically, e.g.: how to turn a business rule into exact
@@ -1710,7 +1728,8 @@ a backup; formal attire; college ID if required.
 - **Security:** CEI on all outgoing transfers; `nonReentrant` on pledge, unpledge, claim, refund; `SafeERC20`; ETH paid by low-level `call` + success check (`TransferFailed`); `receive`/`fallback` revert (`DirectEthTransferNotAllowed`); `onlyOwner` only for fee/recipient; no `tx.origin`; 0.8 checked math; `unchecked` only in unpledge after balance check.
 - **Numbers:** **65 tests** = Launch 10 + Cancel 4 + Pledge 13 + Unpledge 7 + Claim 9 + Refund 8 + Security/admin 10 + Fuzz 4 · 0 failed · fuzz 256 runs locally, 1,000 in CI · deployed size **5,893 bytes** of 24,576 (headroom 18,683) · deployment **1,273,083 gas** · launch avg 124,204 / pledge avg 88,507 / claim avg 57,980 / refund avg 58,975 gas.
 - **Simulation mode (default):** `localStorage` key `fundchain-demo-v1`; 6 seeded campaigns; ETH + USDC; two demo wallets (`0xA14c...9C42`: 10 ETH, 25,000 USDC; `0x7B02...31E8`: 2.5 ETH, 5,000 USDC); statuses `upcoming`/`live`/`funded`/`failed`; fixed durations 7/14/30/60/90 days; Reset in footer; deep links `?demo=launch|pledge|detail|wallet`; dialogs accessible (focus trap, Escape, role=dialog, inline alert errors); **simulated funds, no wallet/RPC**.
-- **On-chain mode (Connect wallet):** EIP-6963 discovery + `window.ethereum` fallback; silent reconnect via `eth_accounts` using `fundchain-wallet-auto-v1`; contract order `?contract=` → wallet-dialog address saved per chain (`fundchain-contract-<chainId>`) → `config.js`; Anvil 31337 preconfigured contract `0x5FbDB2315678afecb367f032d93F642f64180aa3`, Sepolia 11155111 empty placeholder. Transactions: `launch`, `pledge` (ETH `value = amount`; ERC-20 reset/approve then pledge), `unpledge` (full wallet pledge while live), `claim` (creator, funded), `refund` (backer, missed), `cancel` (creator, before start). Metadata (`fundchain-onchain-meta-v1`) is browser-local; backer counts not stored on-chain (cards show "On-chain escrow"); status uses chain block time (`chainNow`); launch opens 20 s after latest block time. Verified on **local Anvil only** (10 scripted headless-Chromium groups, not committed); **not tested on Sepolia/mainnet**; contract unchanged (65 Foundry tests still apply).
+- **On-chain mode (Connect wallet):** EIP-6963 discovery + `window.ethereum` fallback; silent reconnect via `eth_accounts` using `fundchain-wallet-auto-v1`; contract order `?contract=` → wallet-dialog address saved per chain (`fundchain-contract-<chainId>`) → `config.js`; Anvil 31337 preconfigured contract `0x5FbDB2315678afecb367f032d93F642f64180aa3`, Sepolia 11155111 preconfigured contract `0x88e679d42190f06f184754051d709d0f2832c36D`, Base Sepolia 84532 empty placeholder. Transactions: `launch`, `pledge` (ETH `value = amount`; ERC-20 reset/approve then pledge), `unpledge` (full wallet pledge while live), `claim` (creator, funded), `refund` (backer, missed), `cancel` (creator, before start). Metadata (`fundchain-onchain-meta-v1`) is browser-local; backer counts not stored on-chain (cards show "On-chain escrow"); status uses chain block time (`chainNow`); launch opens 20 s after latest block time. Full transaction flow verified on **local Anvil only** (10 scripted headless-Chromium groups, not committed); Sepolia deployment loaded read-only by the dApp, with no UI transaction tested on Sepolia/mainnet; source verification on Etherscan pending API key; contract unchanged (65 Foundry tests still apply).
 - **Differences to admit:** demo has no cancel or creator-claim button, only full withdrawal of the viewer's pledge, only ETH/USDC; contract allows any standard ERC-20, partial unpledge, cancel, claim; not audited; owner is single account; fee can change up to 5%; fee/creator contracts that reject ETH can block their own payout; token sent directly to the contract isn't credited.
-- **Future scope:** Sepolia deployment + Etherscan verification (wallet connection already implemented) · subgraph/indexing and notifications (also enables shared metadata/backer counts) · audit + multisig/timelock + fee-on-transfer handling and pull fee payout · milestone/tranche funding · mobile PWA + account abstraction.
+- **Future scope:** Sepolia source verification + end-to-end UI transaction testing on Sepolia, then mainnet · subgraph/indexing and notifications (also enables shared metadata/backer counts) · audit + multisig/timelock + fee-on-transfer handling and pull fee payout · milestone/tranche funding · mobile PWA + account abstraction.
 - **Commands:** `forge test` (65 pass) · `FOUNDRY_PROFILE=ci forge test` · `forge test --gas-report` · `forge build --sizes` · `forge fmt --check` · `make demo` · `make install` · `make anvil` + `make deploy-dry` / `make deploy`.
+- **Live Sepolia:** contract `0x88e679d42190f06f184754051d709d0f2832c36D` · deployment tx `0xdc839c083a093c4b17a1b1397a52d69f42957077cad5140f59f522ca46e8b6bb` · owner/fee recipient `0xAD9e80b7367B828a0A9795bF10d5B1BFc717289a` · fee 0 bps · 0 campaigns at deployment · Etherscan tracking live, source verification pending API key.
