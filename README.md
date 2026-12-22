@@ -177,11 +177,10 @@ session. Account and network changes emitted by the wallet are followed automati
 
 **Networks and contract address.** `docs/config.js` configures `Anvil Localhost` (chain
 ID `31337`) with the deterministic first-deployment address
-`0x5FbDB2315678afecb367f032d93F642f64180aa3`, plus `Sepolia` (chain ID `11155111`) and
-`Base Sepolia` (chain ID `84532`) with empty `contractAddress` placeholders. No contract
-is deployed at a default address on either public testnet, so on those chains you must
-deploy FundChain and paste the resulting address. After connecting, the contract is
-resolved as:
+`0x5FbDB2315678afecb367f032d93F642f64180aa3`, and `Sepolia` (chain ID `11155111`) with the
+live deployment `0x88e679d42190f06f184754051d709d0f2832c36D`. `Base Sepolia` (chain ID
+`84532`) has an empty `contractAddress` placeholder; no contract is deployed at a
+default address there yet. After connecting, the contract is resolved as:
 
 1. the `contract` query parameter (`.../?contract=0x...`),
 2. the address saved for that chain from the wallet dialog (**Use contract**),
@@ -259,11 +258,14 @@ With an ERC-20 campaign, pick **Other ERC-20 token…** in the launch dialog and
 token address; pledging from an account that holds the token triggers the approve step
 first.
 
-For a public testnet, deploy the contract with a funded account and then point the dApp
-at it. `Sepolia` (chain ID `11155111`, explorer `sepolia.etherscan.io`) and `Base Sepolia`
-(chain ID `84532`, explorer `sepolia.basescan.org`) are both listed in `docs/config.js`;
-a wallet connected to an unlisted chain shows “No FundChain contract is configured for
-Chain `<id>`” until you add that chain to `config.js` or supply an address.
+The current Sepolia deployment is at
+[`0x88e679d42190f06f184754051d709d0f2832c36D`](https://sepolia.etherscan.io/address/0x88e679d42190f06f184754051d709d0f2832c36D).
+To redeploy, or to deploy to another public testnet with a funded account, use the
+commands below and then point the dApp at the new address. `Sepolia` (chain ID `11155111`,
+explorer `sepolia.etherscan.io`) and `Base Sepolia` (chain ID `84532`, explorer
+`sepolia.basescan.org`) are both listed in `docs/config.js`; a wallet connected to an
+unlisted chain shows “No FundChain contract is configured for Chain `<id>`” until you
+add that chain to `config.js` or supply an address.
 
 ```bash
 # Sepolia example — for Base Sepolia use RPC_URL=https://sepolia.base.org
@@ -282,8 +284,9 @@ the wallet's own RPC connection.
 
 > Note: the on-chain flow is exercised end to end against a local Anvil node
 > (wallet connect, ETH + ERC-20 launch/pledge/approve, account switch, unpledge,
-> cancel, refund, creator claim, disconnect, and simulation fallback). It has not been
-> verified on Sepolia, Base Sepolia or Ethereum mainnet.
+> cancel, refund, creator claim, disconnect, and simulation fallback). The contract is
+> deployed on Sepolia, but the full UI flow has not been end-to-end tested on Sepolia,
+> Base Sepolia or Ethereum mainnet.
 
 ## Architecture
 

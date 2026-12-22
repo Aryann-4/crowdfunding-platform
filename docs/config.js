@@ -41,8 +41,8 @@ window.FUNDCHAIN_CONFIG = {
       rpcUrls: ["https://ethereum-sepolia-rpc.publicnode.com"],
       explorerUrl: "https://sepolia.etherscan.io",
       nativeCurrency: { name: "Sepolia Ether", symbol: "ETH", decimals: 18 },
-      // Paste your Sepolia deployment address here (or use the wallet dialog).
-      contractAddress: "",
+      // Deployed on Ethereum Sepolia on 2026-12-22.
+      contractAddress: "0x88e679d42190f06f184754051d709d0f2832c36D",
       tokens: [
         // { symbol: "USDC", address: "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238", decimals: 6 },
       ],
