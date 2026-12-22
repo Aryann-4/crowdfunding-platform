@@ -226,9 +226,18 @@ function save() {
   }
 }
 
+const NETWORK_LABELS = {
+  1: "Ethereum Mainnet",
+  8453: "Base",
+  11155111: "Sepolia",
+  84532: "Base Sepolia",
+  31337: "Anvil Localhost",
+};
+
 function chainName(chainId) {
   const config = CHAIN_CONFIG[chainId];
-  return config ? config.name : `Chain ${chainId}`;
+  if (config) return config.name;
+  return NETWORK_LABELS[Number(chainId)] || `Chain ${chainId}`;
 }
 
 function isZeroAddress(address) {
@@ -815,8 +824,10 @@ function renderWalletModal() {
     hint = "Connect a browser wallet first. The contract address is read from config.js, a ?contract= link, or this dialog.";
   } else if (onchain.contract) {
     hint = `Contract in use on ${chainName(onchain.chainId)}. Campaign titles and stories are kept in this browser.`;
+  } else if (!CHAIN_CONFIG[onchain.chainId]) {
+    hint = `${chainName(onchain.chainId)} is not a supported network. Switch to Sepolia or Base Sepolia with the buttons above, then paste a deployed contract if needed.`;
   } else {
-    hint = `No contract is configured for ${chainName(onchain.chainId)}. Paste a deployed CrowdfundingPlatform address and choose Use contract.`;
+    hint = `No contract is configured for ${chainName(onchain.chainId)}. Deploy CrowdfundingPlatform on this network and paste its address, or switch networks above.`;
   }
   $("#contractHint").textContent = hint;
 
@@ -911,11 +922,13 @@ async function refreshSession(source) {
   const contract = resolveContract(onchain.chainId);
   onchain.contract = contract || "";
   if (!contract) {
-    onchain.error = `No FundChain contract is configured for ${network}. Paste a deployed CrowdfundingPlatform address in the wallet dialog.`;
+    onchain.error = CHAIN_CONFIG[onchain.chainId]
+      ? `No FundChain contract is configured for ${network}. Paste a deployed CrowdfundingPlatform address in the wallet dialog.`
+      : `${network} is not supported by this dApp. Switch to Sepolia or Base Sepolia with the network buttons in the wallet dialog.`;
     leaveChainView();
     render();
     renderWalletModal();
-    if (source === "connect") setFieldError("walletError", onchain.error);
+    if (source === "connect" || source === "change") setFieldError("walletError", onchain.error);
     return;
   }
   const previousContract = onchain.loadedContract;
@@ -924,7 +937,10 @@ async function refreshSession(source) {
     onchain.tokenList = [];
   }
   const ok = await loadOnchain();
-  if (ok) onchain.loadedContract = onchain.contract;
+  if (ok) {
+    onchain.loadedContract = onchain.contract;
+    setFieldError("walletError", "");
+  }
   renderWalletModal();
 
   if (source === "connect") {
